@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0%" stop-color="#11152a"/>
+      <stop offset="55%" stop-color="#0a0c16"/>
+      <stop offset="100%" stop-color="#05060b"/>
+    </radialGradient>
+    <radialGradient id="glowC" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowM" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff2a6d" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ff2a6d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c2236"/>
+      <stop offset="45%" stop-color="#0a0c14"/>
+      <stop offset="100%" stop-color="#181d30"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7df6ff"/>
+      <stop offset="50%" stop-color="#00e5ff"/>
+      <stop offset="100%" stop-color="#ff2a6d"/>
+    </linearGradient>
+    <radialGradient id="face" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#0e1220"/>
+      <stop offset="70%" stop-color="#070910"/>
+      <stop offset="100%" stop-color="#040508"/>
+    </radialGradient>
+    <linearGradient id="needle" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#ff2a3c"/>
+      <stop offset="100%" stop-color="#ff6b7a"/>
+    </linearGradient>
+    <radialGradient id="hub" cx="38%" cy="34%" r="70%">
+      <stop offset="0%" stop-color="#2a3148"/>
+      <stop offset="60%" stop-color="#10131e"/>
+      <stop offset="100%" stop-color="#05060a"/>
+    </radialGradient>
+    <filter id="bloom" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="bloomS" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="nshadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#ff2a3c" flood-opacity="0.9"/>
+    </filter>
+    <clipPath id="dial"><circle cx="256" cy="256" r="198"/></clipPath>
+  </defs>
+  <!-- full-bleed Night City obsidian background (iOS applies its own squircle mask) -->
+  <rect width="512" height="512" fill="#06070c"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="170" cy="150" r="250" fill="url(#glowC)"/>
+  <circle cx="380" cy="400" r="230" fill="url(#glowM)"/>
+  <!-- chamfered cyberpunk corner HUD brackets -->
+  <g stroke="#00e5ff" stroke-width="7" stroke-linejoin="miter" opacity="0.95" filter="url(#bloomS)">
+    <polyline points="104.00,46.00 64.00,46.00 46.00,64.00 46.00,104.00" fill="none"/>
+    <polyline points="408.00,46.00 448.00,46.00 466.00,64.00 466.00,104.00" fill="none"/>
+    <polyline points="104.00,466.00 64.00,466.00 46.00,448.00 46.00,408.00" fill="none"/>
+    <polyline points="408.00,466.00 448.00,466.00 466.00,448.00 466.00,408.00" fill="none"/>
+  </g>
+  <g stroke="#fcee0a" stroke-width="7" stroke-linecap="butt">
+    <line x1="214" y1="24" x2="298" y2="24"/>
+    <line x1="214" y1="488" x2="298" y2="488"/>
+  </g>
+  <!-- dark machined bezel with neon rim -->
+  <circle cx="256" cy="256" r="222" fill="url(#bezel)"/>
+  <circle cx="256" cy="256" r="221" fill="none" stroke="#2b3350" stroke-width="2"/>
+  <circle cx="256" cy="256" r="210" fill="none" stroke="url(#rim)" stroke-width="5" filter="url(#bloomS)"/>
+  <circle cx="256" cy="256" r="204" fill="#030408"/>
+  <circle cx="256" cy="256" r="198" fill="url(#face)"/>
+  <!-- faint HUD scanlines inside the dial -->
+  <g clip-path="url(#dial)" stroke="#22d3ee" stroke-width="1.5" opacity="0.07">
+    <line x1="50" y1="64" x2="462" y2="64"/><line x1="50" y1="76" x2="462" y2="76"/><line x1="50" y1="88" x2="462" y2="88"/><line x1="50" y1="100" x2="462" y2="100"/><line x1="50" y1="112" x2="462" y2="112"/><line x1="50" y1="124" x2="462" y2="124"/><line x1="50" y1="136" x2="462" y2="136"/><line x1="50" y1="148" x2="462" y2="148"/><line x1="50" y1="160" x2="462" y2="160"/><line x1="50" y1="172" x2="462" y2="172"/><line x1="50" y1="184" x2="462" y2="184"/><line x1="50" y1="196" x2="462" y2="196"/><line x1="50" y1="208" x2="462" y2="208"/><line x1="50" y1="220" x2="462" y2="220"/><line x1="50" y1="232" x2="462" y2="232"/><line x1="50" y1="244" x2="462" y2="244"/><line x1="50" y1="256" x2="462" y2="256"/><line x1="50" y1="268" x2="462" y2="268"/><line x1="50" y1="280" x2="462" y2="280"/><line x1="50" y1="292" x2="462" y2="292"/><line x1="50" y1="304" x2="462" y2="304"/><line x1="50" y1="316" x2="462" y2="316"/><line x1="50" y1="328" x2="462" y2="328"/><line x1="50" y1="340" x2="462" y2="340"/><line x1="50" y1="352" x2="462" y2="352"/><line x1="50" y1="364" x2="462" y2="364"/><line x1="50" y1="376" x2="462" y2="376"/><line x1="50" y1="388" x2="462" y2="388"/><line x1="50" y1="400" x2="462" y2="400"/><line x1="50" y1="412" x2="462" y2="412"/><line x1="50" y1="424" x2="462" y2="424"/><line x1="50" y1="436" x2="462" y2="436"/><line x1="50" y1="448" x2="462" y2="448"/>
+  </g>
+  <circle cx="256" cy="256" r="198" fill="none" stroke="#1a2340" stroke-width="2"/>
+  <!-- segmented tachometer arc: electric cyan -> cyber yellow -> hot crimson; sweep 135deg -> 405deg -->
+  <path d="M 133.67 378.33 A 173.00 173.00 0 1 1 378.33 378.33" fill="none" stroke="#141a2c" stroke-width="20"/>
+  <g fill="none" stroke-width="18" stroke-linecap="butt" stroke-dasharray="34 7" filter="url(#bloom)">
+    <path d="M 133.67 378.33 A 173.00 173.00 0 1 1 395.96 154.31" stroke="#22d3ee"/>
+    <path d="M 395.96 154.31 A 173.00 173.00 0 0 1 428.47 269.57" stroke="#fcee0a"/>
+    <path d="M 428.47 269.57 A 173.00 173.00 0 0 1 378.33 378.33" stroke="#ff2a3c"/>
+  </g>
+  <!-- bright cores -->
+  <g fill="none" stroke-width="6" stroke-linecap="butt" stroke-dasharray="34 7" opacity="0.75">
+    <path d="M 133.67 378.33 A 173.00 173.00 0 1 1 395.96 154.31" stroke="#c8fbff"/>
+    <path d="M 395.96 154.31 A 173.00 173.00 0 0 1 428.47 269.57" stroke="#fffbd0"/>
+    <path d="M 428.47 269.57 A 173.00 173.00 0 0 1 378.33 378.33" stroke="#ffd6db"/>
+  </g>
+  <!-- thin inner cyan ring -->
+  <circle cx="256" cy="256" r="124" fill="none" stroke="#22d3ee" stroke-width="2.5" opacity="0.35" stroke-dasharray="6 10"/>
+  <!-- ticks -->
+  <g stroke-linecap="butt" filter="url(#bloomS)">
+    <line x1="141.45" y1="370.55" x2="161.25" y2="350.75" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="113.13" y1="332.37" x2="127.24" y2="324.82" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="97.11" y1="287.60" x2="124.57" y2="282.14" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="94.78" y1="240.12" x2="110.70" y2="241.69" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="106.33" y1="194.01" x2="132.20" y2="204.72" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="130.77" y1="153.23" x2="143.14" y2="163.38" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="166.00" y1="121.30" x2="181.55" y2="144.58" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="208.97" y1="100.98" x2="213.62" y2="116.29" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="256.00" y1="94.00" x2="256.00" y2="122.00" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="303.03" y1="100.98" x2="298.38" y2="116.29" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="346.00" y1="121.30" x2="330.45" y2="144.58" stroke="#7df6ff" stroke-width="9"/>
+    <line x1="381.23" y1="153.23" x2="368.86" y2="163.38" stroke="#22d3ee" stroke-width="4.5" opacity="0.85"/>
+    <line x1="405.67" y1="194.01" x2="379.80" y2="204.72" stroke="#fcee0a" stroke-width="9"/>
+    <line x1="417.22" y1="240.12" x2="401.30" y2="241.69" stroke="#fcee0a" stroke-width="4.5" opacity="0.85"/>
+    <line x1="414.89" y1="287.60" x2="387.43" y2="282.14" stroke="#ff3b4e" stroke-width="9"/>
+    <line x1="398.87" y1="332.37" x2="384.76" y2="324.82" stroke="#ff3b4e" stroke-width="4.5" opacity="0.85"/>
+    <line x1="370.55" y1="370.55" x2="350.75" y2="350.75" stroke="#ff3b4e" stroke-width="9"/>
+  </g>
+  <!-- luminous needle at ~78% of sweep -->
+  <g transform="rotate(75.60 256 256)" filter="url(#nshadow)">
+    <polygon points="256,112 264,256 256,296 248,256" fill="#ff2a3c"/>
+    <polygon points="256,118 257.6,256 256,290 254.4,256" fill="#fff4f5"/>
+  </g>
+  <!-- machined dark-metal hub with cyan glow ring -->
+  <circle cx="256" cy="256" r="30" fill="#0a0c14" stroke="#00e5ff" stroke-width="4" filter="url(#bloomS)"/>
+  <circle cx="256" cy="256" r="21" fill="url(#hub)" stroke="#3a4568" stroke-width="1.5"/>
+  <circle cx="256" cy="256" r="7" fill="#fcee0a"/>
+</svg>

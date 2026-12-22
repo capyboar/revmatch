@@ -1,0 +1,3737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#08090c">
+<title>RevMatch HUD</title>
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="icon" type="image/png" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="RevMatch">
+<style>
+:root {
+  --bg: #05060a;
+  --surface: #11131a;
+  --surface-2: #171a24;
+  --border: #232838;
+  --text: #f3f5fa;
+  --muted: #8892a8;
+  --dim: #4c5468;
+  --cyan: #22d3ee;
+  --green: #10e89b;
+  --amber: #ffb020;
+  --red: #ff2a3c;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body { touch-action: manipulation;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@font-face { font-family: "D-DIN"; src: url("fonts/d-din-bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Orbitron"; src: url("orbitron.woff") format("woff"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("rajdhani-sb.woff") format("woff"); font-weight: 500 600; font-display: swap; }
+@font-face { font-family: "Rajdhani"; src: url("rajdhani-b.woff") format("woff"); font-weight: 700 900; font-display: swap; }
+
+:root {
+  --cp-yellow: #fcee0a;
+  --cp-cyan: #00f0ff;
+  --cp-red: #ff003c;
+  --cp-white: #f0f4ff;
+  --chamfer: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  --chamfer-sm: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  --tech: "Rajdhani", "Chakra Petch", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --disp: "Orbitron", "Rajdhani", ui-monospace, monospace;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  padding: calc(var(--safe-t) + 4px) calc(var(--safe-r) + 6px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 6px);
+  gap: 4px;
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 58%, #0e1220 0%, #080a10 55%, #05060a 100%);
+  font-family: var(--tech);
+  isolation: isolate;
+}
+/* faint Night City HUD grid + scanlines */
+.app::before {
+  content: "";
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 55%, #000 30%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 55%, #000 30%, transparent 100%);
+}
+.app::after {
+  content: "";
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 3px);
+}
+
+/* === COCKPIT TOP BAR: strict 3-column grid, speed dead-center === */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 8px;
+  flex-shrink: 0;
+}
+.topbar > .car-btn { justify-self: start; }
+.topbar > .speed-center { justify-self: center; }
+.topbar > .top-controls { justify-self: end; }
+
+.car-btn {
+  display: flex; align-items: center; gap: 6px;
+  width: fit-content; max-width: min(100%, 42vw, 220px); min-width: 0;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.08), rgba(0, 240, 255, 0.015));
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-radius: 0;
+  clip-path: var(--chamfer);
+  padding: 4px 10px; color: var(--cp-white); font: inherit; cursor: pointer; text-align: left;
+  height: 36px;
+}
+.car-btn:active { background: rgba(0, 240, 255, 0.16); }
+.car-btn-text { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.car-name { font-family: var(--tech); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; text-transform: uppercase; }
+.car-meta { font-family: var(--tech); font-size: 9.5px; font-weight: 600; color: #8fa3c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.03em; }
+.car-chev { color: var(--cp-yellow); display: block; flex-shrink: 0; width: 10px; height: 6px; }
+
+.top-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.style-switch {
+  display: inline-flex; background: rgba(0, 240, 255, 0.04); border: 1px solid rgba(0, 240, 255, 0.35);
+  padding: 2px; gap: 2px; clip-path: var(--chamfer-sm);
+}
+.style-btn {
+  background: transparent; border: none; color: #8fa3c4; font-family: var(--disp);
+  font-size: 8.5px; font-weight: 700; letter-spacing: 0.06em; padding: 6px 6px; cursor: pointer;
+  clip-path: var(--chamfer-sm);
+}
+.style-btn.active { background: var(--cp-yellow); color: #05060a; }
+
+/* tiny discreet engine-sound mute toggle (simulation mode only) */
+.mute-btn {
+  display: none; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0; cursor: pointer;
+  background: rgba(0, 240, 255, 0.04); border: 1px solid rgba(0, 240, 255, 0.35); color: #9fd8e6;
+  clip-path: var(--chamfer-sm);
+}
+body.is-sim .mute-btn { display: inline-flex; }
+.mute-btn svg { width: 15px; height: 15px; display: block; }
+.mute-btn .ico-off { display: none; }
+.mute-btn.muted { color: #6b7488; border-color: rgba(140, 150, 170, 0.35); }
+.mute-btn.muted .ico-on { display: none; }
+.mute-btn.muted .ico-off { display: inline; }
+
+/* Speed readout (center cell) */
+.speed-center { display: flex; align-items: baseline; justify-content: center; gap: 6px; cursor: pointer; min-width: 0; }
+/* unified unit toggle: the whole top-center speed block (digits + MPH/KM/H badge) plus generous invisible padding is one tap target */
+.speed-center {
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+.speed-center::after {
+  content: "";
+  position: absolute;
+  top: -6px; bottom: -14px;
+  left: -22px; right: -22px;
+  cursor: pointer;
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  /* narrow side gaps in phone portrait: keep the extension inside the gap so it never covers the car pill or style/sound controls */
+  .speed-center::after { left: -6px; right: -6px; bottom: -10px; }
+}
+/* mirror spacer = unit pill width + gap, so the numeric span itself is mathematically dead-center */
+.speed-center::before { content: ""; flex: 0 0 auto; width: 44px; }
+.speed-val {
+  font-family: var(--disp);
+  font-size: clamp(44px, 13vw, 80px);
+  line-height: 0.95; font-weight: 800; letter-spacing: 0.08em; padding-left: 0.08em; /* positive tracking keeps 1/7 apart; padding balances the trailing space so digits stay centered */ font-variant-numeric: tabular-nums;
+  display: inline-block; min-width: 3ch; text-align: center;
+  color: var(--cp-white);
+  text-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+}
+.unit-pill { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; }
+.unit-badge {
+  font-family: var(--disp); font-size: 10px; font-weight: 700; color: var(--cp-yellow);
+  background: rgba(252, 238, 10, 0.08); border: 1px solid rgba(252, 238, 10, 0.55);
+  padding: 2px 6px; letter-spacing: 0.08em; clip-path: var(--chamfer-sm);
+  display: inline-flex; align-items: center; justify-content: center; width: 100%; text-align: center;
+  text-indent: 0.08em; /* balance trailing letter-spacing so MPH / KM/H sit dead-center */
+  white-space: nowrap; box-sizing: border-box;
+}
+
+/* === BINNACLE: ONE SEAMLESS CANVAS + SLIDING CAROUSEL === */
+.hud { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.binnacle {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 60% 55% at 50% 48%, rgba(0, 240, 255, 0.045) 0%, rgba(20, 24, 36, 0.02) 55%, rgba(0,0,0,0) 100%);
+}
+.binnacle::before {
+  content: "";
+  position: absolute; left: 50%; top: 54%;
+  width: 120%; height: 140%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(0, 240, 255, 0.05);
+  pointer-events: none;
+}
+.binnacle::after {
+  content: "";
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 80% at 50% 50%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.5) 100%);
+}
+.carousel-viewport {
+  position: relative; z-index: 1; width: 100%; height: 100%; overflow: hidden;
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.carousel-viewport.dragging { cursor: grabbing; }
+.carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  --win-start: 0;
+  --drag: 0px;
+  transform: translate3d(calc(-1 * var(--win-start) * (100% / 3) + var(--drag)), 0, 0);
+  transition: transform 720ms cubic-bezier(0.22, 0.85, 0.32, 1);
+  will-change: transform;
+}
+.carousel-track.no-anim { transition: none; }
+/* ease-in accelerating glide back to the speed-matched window after a peek */
+.carousel-track.returning { transition: transform 1050ms cubic-bezier(0.55, 0.05, 0.85, 0.35); }
+.dial-slot {
+  position: relative;
+  flex: 0 0 calc(100% / 3);
+  height: 100%;
+  min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  container-type: size;
+  opacity: 1;
+  visibility: visible;
+}
+.dial-box {
+  position: relative;
+  width: min(100cqw, calc(100cqh - var(--lbl-h)));
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+}
+.dial-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.gear-lbl {
+  height: var(--lbl-h);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 2px;
+  font-family: var(--disp); font-weight: 800;
+  font-size: clamp(17px, 4.2cqh, 44px);
+  letter-spacing: 0.1em;
+  color: #eef6ff;
+  text-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+  line-height: 1;
+  transition: color 0.15s;
+}
+:root { --lbl-h: 38px; }
+.dial-slot.is-warn .gear-lbl { color: #ffb800; text-shadow: 0 0 14px rgba(255, 184, 0, 0.75); }
+.dial-slot.is-over .gear-lbl { color: var(--cp-red); text-shadow: 0 0 16px rgba(255, 0, 60, 0.85); }
+
+.dial-glow { opacity: 0; transition: opacity 0.18s ease; }
+.dial-slot.is-over .dial-glow { opacity: 1; }
+.dial-glow-warn { opacity: 0; transition: opacity 0.18s ease; }
+.dial-slot.is-warn .dial-glow-warn { opacity: 0.85; }
+.dial-slot.is-warn .warn-arc { filter: drop-shadow(0 0 3px #ffb800) drop-shadow(0 0 8px rgba(255, 184, 0, 0.6)); }
+.dial-slot.is-over .red-arc { filter: drop-shadow(0 0 4px #ff003c) drop-shadow(0 0 12px rgba(255, 0, 60, 0.9)); }
+
+/* Mobile portrait: vertical 3-dial stack, vertical carousel */
+@media (orientation: portrait) and (max-width: 640px) {
+  .carousel-track {
+    flex-direction: column;
+    transform: translate3d(0, calc(-1 * var(--win-start) * (100% / 3) + var(--drag)), 0);
+  }
+  .dial-slot { flex: 0 0 calc(100% / 3); width: 100%; height: auto; }
+  .dial-slot { height: calc(100% / 3); flex-basis: calc(100% / 3); }
+  .dial-box { width: min(calc(100cqw * 0.92), calc(100cqh - var(--lbl-h))); }
+}
+
+/* === PHONE LANDSCAPE: one slim top bar === */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --lbl-h: 26px; }
+  .app { gap: 2px; padding-top: calc(var(--safe-t) + 3px); padding-bottom: calc(var(--safe-b) + 3px); }
+  .topbar { height: 42px; gap: 0 10px; }
+  .car-btn { height: 34px; padding: 3px 10px; max-width: min(100%, 34vw, 260px); }
+  .speed-center { gap: 5px; }
+  .speed-center::before { width: 40px; }
+  .speed-val { font-size: 32px; }
+  .unit-badge { font-size: 9px; padding: 1px 5px; }
+  .unit-pill { width: 40px; }
+  .gear-lbl { font-size: clamp(14px, 6.5cqh, 24px); }
+  .mute-btn { width: 28px; height: 28px; }
+}
+
+/* === TABLET / DESKTOP LANDSCAPE === */
+@media (orientation: landscape) and (min-height: 521px) {
+  :root { --lbl-h: 60px; }
+  .app { gap: 6px; padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 16px); }
+  .topbar { gap: 6px 16px; }
+  .car-btn { height: 46px; padding: 6px 16px; max-width: min(100%, 36vw, 380px); }
+  .car-name { font-size: 17px; }
+  .car-meta { font-size: 12px; }
+  .speed-val { font-size: clamp(56px, 8.5vh, 92px); }
+  .unit-badge { font-size: 12px; }
+  .unit-pill { width: 52px; }
+  .speed-center::before { width: 52px; }
+  .style-btn { font-size: 10px; padding: 7px 10px; }
+  .mute-btn { width: 36px; height: 36px; }
+  .mute-btn svg { width: 17px; height: 17px; }
+  }
+/* === TABLET PORTRAIT === */
+@media (orientation: portrait) and (min-width: 641px) {
+  :root { --lbl-h: 66px; }
+  .app { padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 14px); gap: 8px; }
+  .car-btn { height: 48px; padding: 6px 16px; max-width: min(100%, 40vw, 340px); }
+  .car-name { font-size: 18px; }
+  .car-meta { font-size: 12px; }
+  .speed-val { font-size: clamp(76px, 12vw, 124px); }
+  .style-btn { font-size: 10px; padding: 8px 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-track { transition: none; }
+}
+
+/* === CYBERPUNK CHROME FOR SETUP MODAL === */
+.modal { border-radius: 0 !important; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); border-color: rgba(0, 240, 255, 0.45) !important; background: #080a10 !important; font-family: var(--tech); }
+.modal-close, .form-field input, .btn-primary, .btn-secondary, .gc-btn {
+  border-radius: 0 !important;
+}
+.btn-primary, .btn-secondary, .gc-btn { clip-path: var(--chamfer-sm); font-family: var(--disp) !important; letter-spacing: 0.06em; }
+.btn-primary { background: var(--cp-yellow) !important; color: #05060a !important; }
+.btn-secondary { border-color: rgba(0, 240, 255, 0.4) !important; color: var(--cp-cyan) !important; }
+.form-field input:focus { border-color: var(--cp-cyan) !important; }
+
+/* === MODAL: SETUP / DRIVETRAIN === */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(4, 5, 8, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-t) + 12px) 12px calc(var(--safe-b) + 12px) 12px;
+}
+.modal-backdrop.open { display: flex; }
+
+.modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  background: #10131b;
+  border: 1px solid #282f42;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(252, 238, 10, 0.06);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(0, 240, 255, 0.22);
+  gap: 8px;
+}
+.modal-title {
+  font-family: var(--disp);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cp-yellow);
+  text-transform: uppercase;
+}
+.modal-title::before { content: "// "; color: var(--cp-cyan); }
+
+.modal-close {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 10px;
+}
+.form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.form-field.full { grid-column: 1 / -1; }
+.form-field label {
+  font-family: var(--disp);
+  font-size: 9px;
+  font-weight: 700;
+  color: #8fa3c4;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.form-field label .opt { color: var(--dim); font-weight: 600; }
+.form-field input {
+  background: #0a0c12;
+  border: 1px solid rgba(0, 240, 255, 0.28);
+  padding: 8px 10px;
+  color: #fff;
+  font-family: var(--tech);
+  font-weight: 700;
+  font-size: 15px;
+  outline: none;
+  width: 100%;
+  min-width: 0;
+}
+#cName { text-transform: uppercase; letter-spacing: 0.04em; }
+.form-field input::placeholder { color: #3d465c; }
+
+.mode-switch {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  background: rgba(0, 240, 255, 0.04); border: 1px solid rgba(0, 240, 255, 0.3);
+  padding: 3px; margin: 0 0 12px;
+}
+.mode-btn {
+  background: transparent; border: none; color: #8fa3c4; cursor: pointer;
+  font-family: var(--disp); font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-indent: 0.12em;
+  padding: 9px 6px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+}
+.mode-hint {
+  margin: -6px 0 12px; padding: 0 2px; text-align: center;
+  font-size: 11px; line-height: 1.35; letter-spacing: 0.02em; color: #ffb3bf;
+}
+.mode-hint[hidden] { display: none; }
+.mode-btn.active { background: var(--cp-yellow); color: #05060a; box-shadow: 0 0 12px rgba(252, 238, 10, 0.35); }
+.gear-count {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  background: rgba(0, 240, 255, 0.04);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  padding: 3px;
+}
+.gc-btn {
+  background: transparent; border: none; color: #8fa3c4;
+  font-size: 12px; font-weight: 800; padding: 7px 4px; cursor: pointer;
+}
+.gc-btn.active { background: var(--cp-yellow); color: #05060a; }
+
+.tire-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 5px;
+}
+.tire-row input { text-align: center; }
+.tire-sep { color: var(--cp-cyan); font-family: var(--disp); font-weight: 800; text-align: center; }
+.tire-preview {
+  font-family: var(--tech);
+  font-weight: 600;
+  font-size: 11.5px;
+  color: var(--cp-cyan);
+  margin-top: 2px;
+}
+.gears-inputs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.gears-inputs input { text-align: center; padding-left: 4px; padding-right: 4px; }
+.form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.btn-primary {
+  flex: 1.4;
+  border: none;
+  padding: 11px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.btn-secondary {
+  flex: 1;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 11px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.form-err {
+  color: #ff4d6d;
+  font-size: 11.5px;
+  font-family: var(--tech);
+  font-weight: 600;
+  margin-top: 6px;
+  min-height: 15px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .modal-backdrop { padding: calc(var(--safe-t) + 6px) 12px calc(var(--safe-b) + 6px) 12px; }
+  .modal-header { padding: 6px 14px; }
+  .modal-body { padding: 8px 14px; }
+  .form-grid { gap: 6px 10px; }
+  .form-field input { padding: 6px 8px; }
+  .gc-btn { padding: 5px 4px; }
+  .form-actions { margin-top: 8px; }
+}
+
+/* === SIMULATION PEDALS: THR bottom-right, BRK bottom-left (simulation mode only) === */
+#brakePedal, #throttlePedal, .pedal-pad { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pedal-brake.pedal { position: absolute; z-index: 6; display: none; left: calc(var(--safe-l) + 10px); bottom: calc(var(--safe-b) + 10px); }
+body.is-sim .pedal-brake.pedal { display: block; }
+.pedal-cluster {
+  position: absolute; z-index: 6;
+  right: calc(var(--safe-r) + 10px); bottom: calc(var(--safe-b) + 10px);
+  display: none; align-items: flex-end; gap: 8px;
+  pointer-events: none;
+}
+body.is-sim .pedal-cluster { display: flex; }
+.pedal {
+  position: relative; pointer-events: auto;
+  width: 54px; height: 112px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  cursor: pointer;
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  background: linear-gradient(180deg, #2a2f3a 0%, #171a22 45%, #0c0e14 100%);
+  box-shadow: inset 0 0 0 1px rgba(160, 175, 200, 0.35), inset 0 2px 0 rgba(255,255,255,0.08);
+  overflow: hidden;
+}
+.pedal::before {
+  content: ""; position: absolute; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.07) 0 1.5px, transparent 1.5px 9px);
+  top: 8px; bottom: 22px; left: 7px; right: 7px;
+}
+.pedal .pedal-fill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+  pointer-events: none;
+}
+.pedal-throttle .pedal-fill { background: linear-gradient(0deg, rgba(0, 240, 255, 0.38), rgba(252, 238, 10, 0.30)); }
+.pedal-brake .pedal-fill { background: linear-gradient(0deg, rgba(255, 0, 60, 0.45), rgba(255, 42, 75, 0.22)); }
+.pedal .pedal-lbl {
+  position: absolute; left: 0; right: 0; bottom: 5px; text-align: center;
+  font-family: var(--disp); font-size: 9px; font-weight: 800; letter-spacing: 0.12em;
+  color: #c9d4e8; pointer-events: none;
+}
+.pedal-throttle { box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.55), inset 0 2px 0 rgba(255,255,255,0.08); }
+.pedal-throttle .pedal-lbl { color: #b9f6ff; }
+.pedal-brake { height: 92px; box-shadow: inset 0 0 0 1px rgba(255, 60, 90, 0.55), inset 0 2px 0 rgba(255,255,255,0.08); }
+.pedal-brake .pedal-lbl { color: #ffb3bf; }
+.pedal.active { filter: brightness(1.25); }
+.pedal .pedal-arrow {
+  position: absolute; top: 5px; left: 0; right: 0; text-align: center; font-size: 9px; line-height: 1;
+  color: rgba(200, 215, 235, 0.55); pointer-events: none;
+}
+.sim-gear-tag {
+  position: absolute; right: calc(100% + 8px); bottom: 0;
+  font-family: var(--disp); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; color: #9fb2d1;
+  white-space: nowrap; pointer-events: none;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .pedal { width: 48px; height: 100px; }
+  .pedal-brake { height: 82px; }
+  .pedal-cluster { gap: 6px; right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 6px); }
+  .pedal-brake.pedal { left: calc(var(--safe-l) + 8px); bottom: calc(var(--safe-b) + 6px); }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  .pedal { width: 56px; height: 118px; }
+  .pedal-brake { height: 96px; }
+}
+
+/* phone portrait: unit badge stacked under the digits -> narrow center column, room for car pill + controls */
+@media (orientation: portrait) and (max-width: 640px) {
+  .speed-center { flex-direction: column; align-items: center; gap: 2px; }
+  .speed-center::before { display: none; }
+  .speed-val { font-size: 46px; }
+  .unit-pill { width: 50px; }
+  .top-controls { gap: 4px; }
+  .style-btn { padding: 6px 4px; font-size: 8px; letter-spacing: 0.03em; }
+  .mute-btn { width: 26px; height: 28px; }
+  .car-btn { padding: 4px 8px; gap: 4px; }
+}
+@media (orientation: portrait) and (max-width: 374px) {
+  .speed-val { font-size: 40px; }
+  .style-btn { padding: 6px 3px; font-size: 7.5px; }
+  .car-btn { padding: 4px 6px; }
+  .car-name { font-size: 12px; }
+}
+/* simulation pedals must never cover the tach cluster: keep a clear lane on the right (landscape)
+   or a clear band at the bottom (portrait) on phone-sized screens */
+@media (orientation: portrait) and (max-width: 640px) {
+  body.is-sim .binnacle { padding-bottom: 124px; }
+}
+
+/* === THROTTLE TELEMETRY: one horizontal bar centered under the 3-dial cluster (simulation only) === */
+.thr-bar {
+  position: absolute; z-index: 4; pointer-events: none;
+  left: 50%; bottom: 7px; transform: translateX(-50%);
+  width: min(44vw, 560px); height: 7px;
+  display: none;
+  background: rgba(6, 8, 13, 0.92);
+  border: 1px solid rgba(120, 140, 170, 0.38);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.6);
+  clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+  overflow: hidden;
+}
+body.is-sim .thr-bar { display: block; }
+.thr-bar .thr-fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+  background: linear-gradient(90deg, #00e5ff 0%, #5ff3ff 40%, #ffb800 75%, #fcee0a 100%);
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+  transition: width 60ms linear;
+}
+.thr-bar::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.55) calc(10% - 1px) 10%);
+}
+/* keep the bar clear of the gear labels: reserve a slim band under the cluster in simulation */
+body.is-sim .binnacle { padding-bottom: 18px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .thr-bar { height: 6px; bottom: 5px; width: 40vw; left: 50%; }
+  /* phone landscape: lift the centered cluster above the corner pedals (symmetric, keeps it dead-center) */
+  body.is-sim .binnacle { padding-bottom: 64px; }
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  /* phone portrait: dials stack vertically; bar sits in the clear band above the pedals */
+  /* between the bottom-left BRK and bottom-right THR */
+  .thr-bar { width: 44vw; height: 7px; bottom: 14px; }
+  body.is-sim .binnacle { padding-bottom: 132px; }
+}
+/* brake pedal: hold-duration progressive braking, crimson glow intensifies with force */
+.pedal-brake .pedal-fill { transition: none; }
+.pedal-brake.active {
+  filter: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 60, 90, calc(0.6 + 0.4 * var(--brk, 0))),
+              inset 0 0 calc(6px + 18px * var(--brk, 0)) rgba(255, 0, 60, calc(0.25 + 0.55 * var(--brk, 0))),
+              0 0 calc(4px + 20px * var(--brk, 0)) rgba(255, 0, 60, calc(0.3 + 0.6 * var(--brk, 0)));
+}
+.pedal-brake.active .pedal-lbl { color: #fff; text-shadow: 0 0 calc(4px + 8px * var(--brk, 0)) rgba(255, 40, 80, 0.95); }
+
+/* === PHONE PORTRAIT ONLY: triangular 3-dial cluster (top = current, bottom-left = lower, bottom-right = higher) === */
+@media (orientation: portrait) and (max-width: 600px) {
+  .carousel-track.tri {
+    display: block; position: relative;
+    transform: none !important;
+    transition: none;
+  }
+  .carousel-track.tri .dial-slot {
+    position: absolute; left: 0; top: 0;
+    width: var(--tri-d, 204px); height: calc(var(--tri-d, 204px) + var(--tri-lbl, 30px));
+    flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    transform-origin: 50% 50%;
+    transition: transform 720ms cubic-bezier(0.22, 0.85, 0.32, 1);
+    opacity: 1;
+    will-change: transform;
+  }
+  .carousel-track.tri.no-anim .dial-slot { transition: none; }
+  .carousel-track.tri.returning .dial-slot { transition: transform 1050ms cubic-bezier(0.55, 0.05, 0.85, 0.35); }
+  .carousel-track.tri .dial-box { width: var(--tri-d, 204px); height: var(--tri-d, 204px); }
+  .carousel-track.tri .gear-lbl { height: var(--tri-lbl, 30px); font-size: 19px; padding-bottom: 0; align-items: flex-end; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <button class="car-btn" id="openPickerBtn" type="button" aria-label="Setup / drivetrain">
+      <div class="car-btn-text">
+        <span class="car-name" id="carName">6MT DEFAULT</span>
+        <span class="car-meta" id="carMeta">—</span>
+      </div>
+      <svg class="car-chev" width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><polygon points="0,0 10,0 5,6" fill="currentColor"/></svg>
+    </button>
+
+    <div class="speed-center" id="unitToggle" title="Tap to switch MPH / KM/H">
+      <div class="speed-val" id="speedVal">0</div>
+      <div class="unit-pill">
+        <span class="unit-badge" id="unitBadge">MPH</span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <div class="style-switch" role="group" aria-label="Cluster style">
+        <button class="style-btn" data-style="analog" type="button">ANALOG</button>
+        <button class="style-btn" data-style="digital" type="button">DIGITAL</button>
+      </div>
+      <button class="mute-btn" id="muteBtn" type="button" aria-label="Engine sound on/off" title="Engine sound">
+        <svg class="ico-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6"/><path d="M22 9l-5 6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- UNIFIED BINNACLE: sliding gear carousel -->
+  <main class="hud">
+    <section class="binnacle" aria-label="Target gear tachometers">
+      <div class="carousel-viewport" id="carouselViewport">
+        <div class="carousel-track" id="carouselTrack"></div>
+      </div>
+      <div class="thr-bar" id="throttleBar" aria-hidden="true"><div class="thr-fill" id="throttleForce"></div></div>
+    </section>
+  </main>
+
+  <!-- SIMULATION PEDALS (only in simulation mode): BRK bottom-left, THR bottom-right -->
+  <div class="pedal pedal-brake" id="brakePedal" role="slider" aria-label="Brake pedal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="pedal-fill" id="brakeFill"></div>
+    <span class="pedal-lbl">BRK</span>
+  </div>
+  <div class="pedal-cluster" id="pedalCluster" aria-label="Simulation pedals">
+    <span class="sim-gear-tag" id="simGearTag">1ST</span>
+    <div class="pedal pedal-throttle" id="throttlePedal" role="slider" aria-label="Throttle pedal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="pedal-fill" id="throttleFill"></div>
+      <span class="pedal-arrow">▲</span>
+      <span class="pedal-lbl">THR</span>
+    </div>
+  </div>
+</div>
+
+<!-- SETUP / DRIVETRAIN MODAL (manual parameters) -->
+<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-label="Setup / Drivetrain">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Setup / Drivetrain</div>
+      <button class="modal-close" id="closeModalBtn" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="mode-switch" id="modeSwitch" role="group" aria-label="Driving mode">
+        <button class="mode-btn" data-mode="gps" type="button" aria-pressed="false">LIVE GPS</button>
+        <button class="mode-btn" data-mode="sim" type="button" aria-pressed="false">SIM</button>
+      </div>
+      <div class="mode-hint" id="modeHint" role="status" aria-live="polite" hidden>Location blocked by browser — allow in Safari Settings</div>
+      <form id="setupForm" autocomplete="off" novalidate>
+        <div class="form-grid">
+          <div class="form-field full">
+            <label for="cName">Profile Label <span class="opt">(optional)</span></label>
+            <input id="cName" type="text" maxlength="24" placeholder="MY CAR / 6MT DEFAULT" autocapitalize="characters" spellcheck="false">
+          </div>
+          <div class="form-field full">
+            <label id="gcLabel">Number of Gears</label>
+            <div class="gear-count" id="gearCountSel" role="group" aria-labelledby="gcLabel">
+              <button class="gc-btn" data-n="4" type="button">4</button>
+              <button class="gc-btn" data-n="5" type="button">5</button>
+              <button class="gc-btn active" data-n="6" type="button">6</button>
+              <button class="gc-btn" data-n="7" type="button">7</button>
+            </div>
+          </div>
+          <div class="form-field full">
+            <label>Gear Ratios (1st → Top)</label>
+            <div class="gears-inputs" id="setupGearInputs"></div>
+          </div>
+          <div class="form-field">
+            <label for="cFinalDrive">Final Drive</label>
+            <input id="cFinalDrive" type="text" inputmode="decimal" value="4.10">
+          </div>
+          <div class="form-field">
+            <label for="cMaxRpm">Dial Max RPM</label>
+            <input id="cMaxRpm" type="text" inputmode="numeric" pattern="[0-9]*" value="8000">
+          </div>
+          <div class="form-field">
+            <label for="cYellow">Yellow Zone RPM</label>
+            <input id="cYellow" type="text" inputmode="numeric" pattern="[0-9]*" value="6300">
+          </div>
+          <div class="form-field">
+            <label for="cRedline">Redline RPM</label>
+            <input id="cRedline" type="text" inputmode="numeric" pattern="[0-9]*" value="7400">
+          </div>
+          <div class="form-field">
+            <label for="cIdle">Idle RPM</label>
+            <input id="cIdle" type="text" inputmode="numeric" pattern="[0-9]*" value="800">
+          </div>
+          <div class="form-field full">
+            <label>Tire Size (Width / Aspect R Rim)</label>
+            <div class="tire-row">
+              <input id="cTireW" type="text" inputmode="numeric" pattern="[0-9]*" value="215" aria-label="Tire width">
+              <span class="tire-sep">/</span>
+              <input id="cTireA" type="text" inputmode="numeric" pattern="[0-9]*" value="40" aria-label="Tire aspect ratio">
+              <span class="tire-sep">R</span>
+              <input id="cTireR" type="text" inputmode="numeric" pattern="[0-9]*" value="18" aria-label="Rim diameter">
+            </div>
+            <div class="tire-preview" id="tirePreview">—</div>
+          </div>
+        </div>
+        <div class="form-err" id="setupErr" role="alert"></div>
+        <div class="form-actions">
+          <button class="btn-secondary" id="resetDefaultBtn" type="button">Reset Default</button>
+          <button class="btn-primary" type="submit">Apply / Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LS_SETUP = 'revmatch_setup_v2';
+  var LS_STYLE = 'revmatch_style';
+  var LS_UNIT = 'revmatch_unit';
+
+  var ORDINALS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH'];
+  var MPS_TO_MPH = 2.2369362920544;
+  var MPS_TO_KMH = 3.6;
+
+  var currentCar = null;
+  var style = localStorage.getItem(LS_STYLE) || 'analog';
+  if (style === 'track') style = 'digital';
+  if (['analog', 'digital'].indexOf(style) === -1) style = 'analog';
+  var unit = localStorage.getItem(LS_UNIT) || 'mph';
+  if (['mph', 'kmh'].indexOf(unit) === -1) unit = 'mph';
+
+  var mode = 'pending';        // 'pending' (asking GPS) -> 'gps' | 'sim'
+  var speedMps = 0;
+  var gpsWatchId = null;
+  var lastFix = null;
+  var wakeLock = null;
+  var forceSim = /[?&]sim=1(?:&|$)/.test(location.search);
+
+  var manualWindowStart = null;
+
+  var carNameEl = document.getElementById('carName');
+  var carMetaEl = document.getElementById('carMeta');
+  var speedValEl = document.getElementById('speedVal');
+  var unitBadgeEl = document.getElementById('unitBadge');
+
+
+  function parseTire(tireStr) {
+    var m = /^(\d{3})\/(\d{2})R(\d{2})$/i.exec(String(tireStr || '').trim());
+    if (!m) return { w: 215, a: 45, r: 17 };
+    return { w: Number(m[1]), a: Number(m[2]), r: Number(m[3]) };
+  }
+
+  function tireCircumferenceM(tireStr) {
+    var t = parseTire(tireStr);
+    var diamMm = t.r * 25.4 + 2 * t.w * (t.a / 100);
+    return Math.PI * diamMm / 1000;
+  }
+
+  function calcRpm(vMps, gearRatio, finalDrive, circM) {
+    if (!vMps || vMps <= 0) return 0;
+    return (vMps / circM) * 60 * gearRatio * finalDrive;
+  }
+
+  // full-scale dial RPM: explicit per-setup Dial Max RPM (falls back to a redline-derived scale)
+  function getDialMax(car) {
+    if (car && typeof car === 'object') {
+      if (car.maxRpm > 0) return car.maxRpm;
+      return derivedMaxRpm(car.redline);
+    }
+    return Math.ceil((Number(car) + 500) / 1000) * 1000;
+  }
+  var IDLE_DEADBAND_MPS = 0.25;   // at/below: stopped -> idle
+  function derivedMaxRpm(redline) {
+    return Math.max(Math.ceil((redline + 400) / 1000) * 1000, 8000);
+  }
+  var DEFAULT_IDLE_RPM = 800;
+  // stopped-car idle RPM shown on the dials (default 800, configurable 400-2500)
+  function idleOf(car) {
+    var v = car && Number(car.idleRpm);
+    return v >= 400 && v <= 2500 ? Math.round(v) : DEFAULT_IDLE_RPM;
+  }
+  function derivedYellowRpm(redline) {
+    return Math.round(redline * 0.85);
+  }
+  function yellowOf(car) {
+    return car.yellowRpm > 0 ? car.yellowRpm : derivedYellowRpm(car.redline);
+  }
+
+  function chooseGearWindow(car, vMps, circM) {
+    var n = car.gears.length;
+    var maxStart = Math.max(0, n - 3);
+    if (manualWindowStart !== null) {
+      var s = Math.min(Math.max(0, manualWindowStart), maxStart);
+      return [s, s + 1, s + 2].filter(function (i) { return i < n; });
+    }
+    if (vMps < 0.5) {
+      return [0, 1, 2].filter(function (i) { return i < n; });
+    }
+    var lowestSafe = n - 1;
+    for (var i = 0; i < n; i++) {
+      var rpm = calcRpm(vMps, car.gears[i], car.finalDrive, circM);
+      if (rpm <= car.redline * 1.02) {
+        lowestSafe = i;
+        break;
+      }
+    }
+    var start = Math.min(Math.max(0, lowestSafe), maxStart);
+    return [start, start + 1, start + 2].filter(function (i) { return i < n; });
+  }
+
+  var DEFAULT_SETUP = {
+    label: '6MT DEFAULT',
+    gears: [3.626, 2.188, 1.541, 1.213, 1.000, 0.767],
+    finalDrive: 4.10,
+    redline: 7400,
+    yellowRpm: 6300,
+    maxRpm: 8000,
+    idleRpm: 800,
+    tire: '215/40R18'
+  };
+  var EXTRA_RATIOS = [3.626, 2.188, 1.541, 1.213, 1.000, 0.767, 0.620];
+
+  function makeCar(src) {
+    var gears = (src.gears || []).map(Number);
+    var redline = Math.round(Number(src.redline));
+    var hasY = src.yellowRpm !== undefined && src.yellowRpm !== null && src.yellowRpm !== '';
+    var hasM = src.maxRpm !== undefined && src.maxRpm !== null && src.maxRpm !== '';
+    var idle = Math.round(Number(src.idleRpm));
+    if (!(idle >= 400 && idle <= 2500)) idle = DEFAULT_IDLE_RPM; // missing (older saved setups) or out of range -> 800
+    return {
+      id: 'user',
+      label: String(src.label || '').trim().toUpperCase().slice(0, 24),
+      gears: gears,
+      finalDrive: Number(src.finalDrive),
+      redline: redline,
+      yellowRpm: hasY ? Math.round(Number(src.yellowRpm)) : derivedYellowRpm(redline),
+      maxRpm: hasM ? Math.round(Number(src.maxRpm)) : derivedMaxRpm(redline),
+      idleRpm: idle,
+      tire: String(src.tire)
+    };
+  }
+  function validSetup(c) {
+    if (!c || !Array.isArray(c.gears) || c.gears.length < 4 || c.gears.length > 7) return false;
+    for (var i = 0; i < c.gears.length; i++) {
+      if (!(c.gears[i] >= 0.3 && c.gears[i] <= 8)) return false;
+      if (i > 0 && c.gears[i] >= c.gears[i - 1]) return false;
+    }
+    if (!(c.finalDrive >= 1.5 && c.finalDrive <= 7)) return false;
+    if (!(c.redline >= 2500 && c.redline <= 19500)) return false;
+    if (!(c.yellowRpm >= 1000 && c.maxRpm >= 3000 && c.maxRpm <= 20000)) return false;
+    if (!(c.yellowRpm < c.redline && c.redline <= c.maxRpm)) return false;
+    var idle = idleOf(c);
+    if (!(idle >= 400 && idle <= 2500 && idle < c.yellowRpm)) return false;
+    return /^\d{3}\/\d{2}R\d{2}$/.test(c.tire);
+  }
+  function loadSetup() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_SETUP) || 'null');
+      if (raw) { var c = makeCar(raw); if (validSetup(c)) return c; }
+    } catch (e) {}
+    return makeCar(DEFAULT_SETUP);
+  }
+  function saveSetup(c) {
+    try { localStorage.setItem(LS_SETUP, JSON.stringify({ label: c.label, gears: c.gears, finalDrive: c.finalDrive, redline: c.redline, yellowRpm: c.yellowRpm, maxRpm: c.maxRpm, idleRpm: idleOf(c), tire: c.tire })); } catch (e) {}
+  }
+  function effectiveTire(car) { return car ? car.tire : ''; }
+
+  function selectCar(car) {
+    currentCar = car;
+    manualWindowStart = null;
+    heldStart = null;
+    autoStart = 0;
+    clearHoldTimer();
+    trackKey = '';
+    if (typeof simGear === 'number' && simGear >= car.gears.length) simGear = car.gears.length - 1;
+    if (typeof shiftState !== 'undefined') shiftState = null;
+    if (typeof resetPedals === 'function') resetPedals();
+    carNameEl.textContent = car.label || (car.gears.length + 'MT');
+    carMetaEl.textContent = car.gears.length + 'MT · FD ' + car.finalDrive + ' · ' + car.tire + ' · RL ' + car.redline;
+    renderHUD();
+  }
+
+  function polarToXY(cx, cy, r, deg) {
+    var rad = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function arcPath(cx, cy, r, startDeg, endDeg) {
+    var p1 = polarToXY(cx, cy, r, startDeg);
+    var p2 = polarToXY(cx, cy, r, endDeg);
+    var large = Math.abs(endDeg - startDeg) > 180 ? 1 : 0;
+    return 'M ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2);
+  }
+
+  // === CYBERPUNK BINNACLE: 3 STYLES, CAROUSEL, DRAG ===
+  var FONT_NUM = "Orbitron, Rajdhani, ui-monospace, monospace";
+  var FONT_SWISS = "'Helvetica Neue', Helvetica, Arial, 'Segoe UI', sans-serif";
+  var FONT_DIN = "'D-DIN', 'DIN Alternate', 'Helvetica Neue', Arial, sans-serif";   // German DIN (D-DIN Bold, OFL) for ANALOG dial numerals
+  var FONT_DIGI = "\'D-DIN\', \'DIN Alternate\', \'Helvetica Neue\', Arial, sans-serif";
+  var FONT_GEAR = "Orbitron, Rajdhani, ui-monospace, monospace";
+  var CP_CYAN = '#00f0ff', CP_YELLOW = '#fcee0a', CP_RED = '#ff003c', CP_WHITE = '#f0f4ff';
+  var CP_ICE = '#eef6ff', CP_AMBER = '#ffb800', CAUTION_FRAC = 0.85;
+  var DIAL_START = -135;
+  var DIAL_SWEEP = 270;
+
+  function hexMix(a, b, t) {
+    var pa = [parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16)];
+    var pb = [parseInt(b.slice(1, 3), 16), parseInt(b.slice(3, 5), 16), parseInt(b.slice(5, 7), 16)];
+    var o = '#';
+    for (var i = 0; i < 3; i++) {
+      var v = Math.round(pa[i] + (pb[i] - pa[i]) * t).toString(16);
+      o += v.length < 2 ? '0' + v : v;
+    }
+    return o;
+  }
+  function progressiveColor(frac, redFrac) {
+    // normal: cyan -> ice white; caution (85-100% of redline): amber; redline: crimson
+    var t = Math.max(0, Math.min(1, frac / Math.max(0.01, redFrac)));
+    if (frac >= redFrac) return CP_RED;
+    if (t >= CAUTION_FRAC) return CP_AMBER;
+    return hexMix(CP_CYAN, CP_ICE, t / CAUTION_FRAC);
+  }
+  // zone of an rpm reading: 0 normal, 1 caution (>=85% redline), 2 redline
+  function rpmZone(rpm, car) {
+    if (rpm >= car.redline) return 2;
+    if (rpm >= yellowOf(car)) return 1;
+    return 0;
+  }
+  function degFor(val, dialMax) {
+    return DIAL_START + Math.max(0, Math.min(1, val / dialMax)) * DIAL_SWEEP;
+  }
+  function f1(n) { return n.toFixed(1); }
+
+  function glowDefs(i) {
+    return '<defs>'
+      + '<radialGradient id="faceA' + i + '" cx="50%" cy="42%" r="62%"><stop offset="0%" stop-color="#151a27"/><stop offset="70%" stop-color="#0a0c13"/><stop offset="100%" stop-color="#05060a"/></radialGradient>'
+      + '<radialGradient id="faceD' + i + '" cx="50%" cy="38%" r="65%"><stop offset="0%" stop-color="#0d1220"/><stop offset="60%" stop-color="#06080e"/><stop offset="100%" stop-color="#020305"/></radialGradient>'
+      + '<radialGradient id="glowR' + i + '" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(255,0,60,0.42)"/><stop offset="55%" stop-color="rgba(255,0,60,0.16)"/><stop offset="100%" stop-color="rgba(255,0,60,0)"/></radialGradient>'
+      + '<radialGradient id="glowY' + i + '" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(255,184,0,0.34)"/><stop offset="55%" stop-color="rgba(255,184,0,0.12)"/><stop offset="100%" stop-color="rgba(255,184,0,0)"/></radialGradient>'
+      + '<linearGradient id="needle' + i + '" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#00c4d6"/><stop offset="100%" stop-color="#eef6ff"/></linearGradient>'
+      + '<radialGradient id="cap' + i + '" cx="38%" cy="34%" r="70%"><stop offset="0%" stop-color="#d7deee"/><stop offset="45%" stop-color="#6d768c"/><stop offset="100%" stop-color="#1b1f2b"/></radialGradient>'
+      + '<radialGradient id="faceW' + i + '" cx="50%" cy="46%" r="58%"><stop offset="0%" stop-color="#fafaf7"/><stop offset="78%" stop-color="#f6f6f2"/><stop offset="94%" stop-color="#eeeee8"/><stop offset="100%" stop-color="#e2e2db"/></radialGradient>'
+      + '<linearGradient id="bezelW' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2a2e36"/><stop offset="50%" stop-color="#1b1e24"/><stop offset="100%" stop-color="#121418"/></linearGradient>'
+      + '<radialGradient id="capW' + i + '" cx="38%" cy="34%" r="70%"><stop offset="0%" stop-color="#3a3e47"/><stop offset="55%" stop-color="#1c1f25"/><stop offset="100%" stop-color="#0b0c0f"/></radialGradient>'
+      + '<filter id="nshadow' + i + '" x="-40%" y="-20%" width="180%" height="140%"><feDropShadow dx="0.9" dy="1.4" stdDeviation="0.9" flood-color="#000000" flood-opacity="0.32"/></filter>'
+      + '<filter id="blur' + i + '" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter>'
+      // Porsche mockup defs
+      + '<linearGradient id="pBez' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7a8494"/><stop offset="14%" stop-color="#4a5260"/><stop offset="38%" stop-color="#2c313b"/><stop offset="62%" stop-color="#1a1e26"/><stop offset="100%" stop-color="#0e1116"/></linearGradient>'
+      + '<linearGradient id="pBezIn' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#aab3c2"/><stop offset="30%" stop-color="#5c6473"/><stop offset="60%" stop-color="#2a2f38"/><stop offset="100%" stop-color="#565e6c"/></linearGradient>'
+      + '<radialGradient id="pFace' + i + '" cx="46%" cy="40%" r="62%"><stop offset="0%" stop-color="#fbfaf7"/><stop offset="55%" stop-color="#f7f6f2"/><stop offset="84%" stop-color="#efeee9"/><stop offset="100%" stop-color="#e6e4de"/></radialGradient>'
+      + '<radialGradient id="pVig' + i + '" cx="50%" cy="50%" r="50%"><stop offset="78%" stop-color="rgba(20,22,28,0)"/><stop offset="94%" stop-color="rgba(20,22,28,0.10)"/><stop offset="100%" stop-color="rgba(10,12,16,0.34)"/></radialGradient>'
+      + '<linearGradient id="pRing' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e3e7ee"/><stop offset="35%" stop-color="#9aa2b0"/><stop offset="70%" stop-color="#4c5360"/><stop offset="100%" stop-color="#a7afbc"/></linearGradient>'
+      + '<linearGradient id="pLcd' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3a404a"/><stop offset="50%" stop-color="#8b929d"/><stop offset="100%" stop-color="#c9cdd3"/></linearGradient>'
+      + '<linearGradient id="pDRing' + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4a5363"/><stop offset="22%" stop-color="#262c37"/><stop offset="55%" stop-color="#161b24"/><stop offset="85%" stop-color="#1d222c"/><stop offset="100%" stop-color="#0c0f14"/></linearGradient>'
+      + '<radialGradient id="pSweep' + i + '" cx="50%" cy="50%" r="50%"><stop offset="30%" stop-color="#ffffff" stop-opacity="0"/><stop offset="70%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffffff" stop-opacity="1"/></radialGradient>'
+      + '<mask id="pSweepM' + i + '" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect x="0" y="0" width="200" height="200" fill="url(#pSweep' + i + ')"/></mask>'
+      // DIGITAL redline: soft borderless deep-crimson ambient glow behind the centre gear numeral
+      + '<radialGradient id="pHaloG' + i + '" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(168,0,32,0.92)"/><stop offset="38%" stop-color="rgba(140,0,28,0.62)"/><stop offset="70%" stop-color="rgba(112,0,24,0.24)"/><stop offset="100%" stop-color="rgba(96,0,20,0)"/></radialGradient>'
+      + '</defs>';
+  }
+
+  function tickMarks(car, dialMax, opt) {
+    var out = '';
+    var steps = dialMax / 1000;
+    var minor = opt.minorStep || 250;
+    var count = Math.round(dialMax / minor);
+    for (var k = 0; k <= count; k++) {
+      var val = k * minor;
+      var deg = degFor(val, dialMax);
+      var isMajor = Math.abs(val / 1000 - Math.round(val / 1000)) < 1e-6;
+      var isMid = !isMajor && Math.abs(val / 500 - Math.round(val / 500)) < 1e-6;
+      if (!isMajor && !isMid && !opt.quarter) continue;
+      var inRed = val >= car.redline - 1e-6;
+      var inWarn = !inRed && val >= yellowOf(car) - 1e-6;
+      var len = isMajor ? opt.majorLen : isMid ? opt.midLen : opt.midLen * 0.6;
+      var pIn = polarToXY(100, 100, opt.outer - len, deg);
+      var pOut = polarToXY(100, 100, opt.outer, deg);
+      var col = opt.ink ? opt.ink : inRed ? (opt.redColor || CP_RED) : inWarn ? (opt.warnColor || CP_AMBER) : isMajor ? (opt.majorColor || CP_ICE) : opt.minorColor;
+      out += '<line x1="' + f1(pIn[0]) + '" y1="' + f1(pIn[1]) + '" x2="' + f1(pOut[0]) + '" y2="' + f1(pOut[1]) + '" stroke="' + col + '" stroke-width="' + (isMajor ? opt.majorW : 1.1) + '"' + (!opt.ink && isMajor && !inRed && !inWarn && opt.majorGlow ? ' style="filter:drop-shadow(0 0 1.5px rgba(0,240,255,0.7))"' : '') + '/>';
+      if (isMajor) {
+        if (opt.labelEvery && Math.round(val / 1000) % opt.labelEvery !== 0) continue;
+        var pLbl = polarToXY(100, 100, opt.labelR, deg);
+        out += '<text x="' + f1(pLbl[0]) + '" y="' + f1(pLbl[1] + (opt.labelDy || 3.6)) + '" text-anchor="middle" fill="' + (opt.ink ? opt.ink : inRed ? (opt.redText || '#ff4d6d') : inWarn ? (opt.warnColor || CP_AMBER) : opt.labelColor) + '" font-family="' + (opt.labelFont || FONT_NUM) + '" font-size="' + opt.labelSize + '" font-weight="' + (opt.labelWeight || 700) + '"' + (opt.labelFont ? ' letter-spacing="0.2"' : '') + '>' + Math.round(val / 1000) + '</text>';
+      }
+    }
+    return out;
+  }
+
+  function buildAnalogDial(i, car) {
+    var dialMax = getDialMax(car);
+    var endDeg = DIAL_START + DIAL_SWEEP;
+    var redStart = degFor(car.redline, dialMax);
+    var warnStart = degFor(yellowOf(car), dialMax);
+    return '<svg class="dial-svg dial-analog" viewBox="0 0 200 200" aria-hidden="true">'
+      + glowDefs(i)
+      // satin-black / gunmetal bezel with hairline silver-grey inner chamfer
+      // machined dark titanium / gunmetal chamfered bezel (top-left specular sheen)
+      + '<circle cx="100" cy="100" r="98.4" fill="url(#pBez' + i + ')" stroke="#07080b" stroke-width="0.8"/>'
+      + '<path d="' + arcPath(100, 100, 96.2, -160, 20) + '" fill="none" stroke="rgba(220,228,240,0.22)" stroke-width="0.7"/>'
+      + '<circle cx="100" cy="100" r="93.6" fill="none" stroke="url(#pBezIn' + i + ')" stroke-width="1.6"/>'
+      // recessed inner shadow step where bezel meets the porcelain face
+      + '<circle cx="100" cy="100" r="92.4" fill="none" stroke="#050608" stroke-width="1.2"/>'
+      // porcelain face with subtle radial sheen + inner vignette from bezel/crystal
+      + '<circle cx="100" cy="100" r="92" fill="url(#pFace' + i + ')"/>'
+      + '<circle cx="100" cy="100" r="92" fill="url(#pVig' + i + ')"/>'
+      // scale track: fine grey base, amber caution 85-100%, crimson redline
+      + '<path d="' + arcPath(100, 100, 86.5, DIAL_START, endDeg) + '" fill="none" stroke="#d9d9d2" stroke-width="3.2" stroke-linecap="butt"/>'
+      + '<path class="warn-arc" d="' + arcPath(100, 100, 86.5, warnStart, redStart) + '" fill="none" stroke="#e59a00" stroke-width="3.6"/>'
+      + '<path class="red-arc" d="' + arcPath(100, 100, 86.5, redStart, endDeg) + '" fill="none" stroke="#d91e2a" stroke-width="3.6"/>'
+      + tickMarks(car, dialMax, (function () {
+          // bold, large scale numerals (real-tach proportions); shrink slightly once double-digit numerals (10+) appear
+          var maxK = Math.round(dialMax / 1000);
+          var big = maxK < 11;
+          // > 12 thousands: two-digit numerals every 1000 would crowd, so label every 2000
+          var every = maxK > 12 ? 2 : 1;
+          return { outer: 83.5, majorLen: 9.5, midLen: 5, minorColor: '#111318', majorW: 2.3, labelR: big ? 61 : 62.5, labelSize: big ? 18.5 : every === 2 ? 16.5 : 15.5, labelDy: big ? 6.4 : every === 2 ? 5.7 : 5.4, labelColor: '#111318', majorGlow: false, quarter: false, ink: '#111318', labelFont: FONT_DIN, labelWeight: 700, labelEvery: every };
+        })())
+      // small restrained RPM×1000 legend between the center cap and the LCD window
+      + '<text x="100" y="125.5" text-anchor="middle" fill="#5b5f68" font-family="' + FONT_DIN + '" font-size="5.8" font-weight="700" letter-spacing="1.3">RPM×1000</text>'
+      // recessed dark retro OEM LCD inset window (Porsche 911 / vintage sports-car proportions: ~30% x ~10.5% of dial)
+      // machined dark-metallic recessed bezel: top-left inner shadow, bottom-right bevel highlight
+      + '<rect x="69.2" y="134.2" width="61.6" height="22.6" rx="3.4" fill="url(#pLcd' + i + ')"/>'
+      + '<path d="M 70.4 155.2 L 70.4 137.4 Q 70.4 135.4 72.4 135.4 L 129.2 135.4" fill="none" stroke="rgba(0,0,0,0.55)" stroke-width="0.7"/>'
+      + '<path d="M 70.2 156.4 L 128.4 156.4 Q 130.4 156.4 130.4 154.4 L 130.4 136" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="0.6"/>'
+      + '<rect class="lcd-window" x="71.5" y="136.6" width="57" height="17.8" rx="2" fill="#101418" stroke="#050608" stroke-width="0.6"/>'
+      + '<path d="M 73.2 137.1 L 126.8 137.1" stroke="#000000" stroke-width="1" stroke-linecap="round" opacity="0.75"/>'
+      + '<path d="M 73.5 154 L 126.5 154" stroke="#3a414b" stroke-width="0.5" stroke-linecap="round" opacity="0.7"/>'
+      + '<text class="rpm-read lcd-read" x="100" y="150.3" text-anchor="middle" fill="#E4F1FA" font-family="' + FONT_DIN + '" font-size="12.2" font-weight="700" letter-spacing="0.9" style="font-variant-numeric:tabular-nums;filter:drop-shadow(0 0 1.4px rgba(228,241,250,0.45))">0</text>'
+      // slender tapered racing-red chronograph hand with real drop shadow
+      + '<g class="needle-shadow-g" transform="translate(1.5 1.5) rotate(' + DIAL_START + ' 100 100)">'
+      + '  <polygon points="100,19 101.7,100 100,114 98.3,100" fill="rgba(10,10,14,0.34)"/>'
+      + '</g>'
+      + '<g class="needle" transform="rotate(' + DIAL_START + ' 100 100)">'
+      + '  <polygon class="needle-body" points="100,19 101.7,100 100,114 98.3,100" fill="#d91e2a"/>'
+      + '  <polygon points="100,30 100,100 98.3,100" fill="#b3121d" opacity="0.55"/>'
+      + '</g>'
+      // machined matte-black & satin-steel center cap
+      + '<circle cx="100.6" cy="100.8" r="8.6" fill="rgba(0,0,0,0.28)"/>'
+      + '<circle cx="100" cy="100" r="8.4" fill="url(#pRing' + i + ')"/>'
+      + '<circle cx="100" cy="100" r="6.6" fill="url(#capW' + i + ')" stroke="#07080a" stroke-width="0.4"/>'
+      + '<path d="' + arcPath(100, 100, 7.5, -150, -30) + '" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="0.6"/>'
+      + '<circle cx="100" cy="100" r="1.8" fill="#b8bfca"/>'
+      + '</svg>';
+  }
+
+  var DIGI_SEGS = 60;
+  // v16: Zero-filter GPU-accelerated OLED glow for DIGITAL (0 SVG <filter> / 0 feGaussianBlur).
+  // Uses pure radialGradient halos & arc bloom bands inside the SAME single <svg> so WebKit/CoreAnimation
+  // never re-rasterizes software Gaussian blurs on dynamic per-frame updates.
+  function digitalGlowDefs(i) {
+    return '<defs>'
+      + '<radialGradient id="dSegBloomG' + i + '" cx="100" cy="100" r="100" gradientUnits="userSpaceOnUse">'
+      +   '<stop offset="56%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0"/>'
+      +   '<stop offset="69%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0.13"/>'
+      +   '<stop offset="77%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0.38"/>'
+      +   '<stop offset="84%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0.64"/>'
+      +   '<stop offset="90%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0.34"/>'
+      +   '<stop offset="96%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0.06"/>'
+      +   '<stop offset="100%" class="gstop-s" stop-color="#7ce8ff" stop-opacity="0"/>'
+      + '</radialGradient>'
+      + '<radialGradient id="tipGC' + i + '" cx="50%" cy="50%" r="50%">'
+      +   '<stop offset="0%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.78"/>'
+      +   '<stop offset="28%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.48"/>'
+      +   '<stop offset="56%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.20"/>'
+      +   '<stop offset="80%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.06"/>'
+      +   '<stop offset="100%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0"/>'
+      + '</radialGradient>'
+      + '<radialGradient id="tipGW' + i + '" cx="50%" cy="50%" r="50%">'
+      +   '<stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>'
+      +   '<stop offset="30%" stop-color="#ffffff" stop-opacity="0.52"/>'
+      +   '<stop offset="62%" stop-color="#ffffff" stop-opacity="0.16"/>'
+      +   '<stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>'
+      + '</radialGradient>'
+      + '<radialGradient id="cometG' + i + '" cx="50%" cy="50%" r="50%">'
+      +   '<stop offset="0%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.48"/>'
+      +   '<stop offset="45%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.20"/>'
+      +   '<stop offset="78%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0.05"/>'
+      +   '<stop offset="100%" class="gstop-t" stop-color="#7ce8ff" stop-opacity="0"/>'
+      + '</radialGradient>'
+      + '<radialGradient id="pDivG' + i + '" cx="50%" cy="50%" r="50%">'
+      +   '<stop offset="0%" class="gstop-d" stop-color="#7ce8ff" stop-opacity="0.48"/>'
+      +   '<stop offset="48%" class="gstop-d" stop-color="#7ce8ff" stop-opacity="0.16"/>'
+      +   '<stop offset="100%" class="gstop-d" stop-color="#7ce8ff" stop-opacity="0"/>'
+      + '</radialGradient>'
+      + '</defs>';
+  }
+  function buildDigitalDial(i, car) {
+    var dialMax = getDialMax(car);
+    var redFrac = car.redline / dialMax;
+    var endDeg = DIAL_START + DIAL_SWEEP;
+    var redStart = degFor(car.redline, dialMax);
+    var warnStart = degFor(yellowOf(car), dialMax);
+    var segs = '';
+    var step = DIAL_SWEEP / DIGI_SEGS;
+    for (var s = 0; s < DIGI_SEGS; s++) {
+      var a0 = DIAL_START + s * step + 0.9;
+      var a1 = DIAL_START + (s + 1) * step - 0.9;
+      var frac = (s + 0.5) / DIGI_SEGS;
+      var inRed = frac >= redFrac;
+      var inWarn = !inRed && frac >= yellowOf(car) / dialMax;
+      var col = inRed ? CP_RED : inWarn ? CP_AMBER : '#dceeff';
+      var dim = inRed ? 'rgba(255,0,60,0.22)' : inWarn ? 'rgba(255,184,0,0.24)' : 'rgba(220,238,255,0.11)';
+      segs += '<path class="dseg" data-s="' + s + '" data-c="' + col + '" data-r="' + (inRed ? 1 : inWarn ? 2 : 0) + '" d="' + arcPath(100, 100, 84, a0, a1) + '" fill="none" stroke="' + dim + '" stroke-width="9"/>';
+    }
+    return '<svg class="dial-svg" viewBox="0 0 200 200" aria-hidden="true">'
+      + glowDefs(i)
+      + digitalGlowDefs(i)
+      + '<circle class="d-ambient" cx="100" cy="100" r="92" fill="#7ce8ff" opacity="0"/>'
+      + '<circle class="dial-glow-warn" cx="100" cy="100" r="100" fill="url(#glowY' + i + ')"/>'
+      + '<circle class="dial-glow" cx="100" cy="100" r="100" fill="url(#glowR' + i + ')"/>'
+      + '<circle cx="100" cy="100" r="98.6" fill="url(#pDRing' + i + ')" stroke="#05070a" stroke-width="0.7"/>'
+      + '<path d="' + arcPath(100, 100, 97.4, -165, 15) + '" fill="none" stroke="rgba(200,212,230,0.30)" stroke-width="0.6" stroke-linecap="round"/>'
+      + '<circle cx="100" cy="100" r="96.2" fill="#030406" stroke="#0c0f15" stroke-width="0.8"/>'
+      + '<circle cx="100" cy="100" r="95.5" fill="url(#faceD' + i + ')" stroke="#101319" stroke-width="0.6"/>'
+      + '<g class="d-rim-glow" opacity="0"><circle class="d-rim-g1" cx="100" cy="100" r="74" fill="none" stroke="#7ce8ff" stroke-width="4.8" opacity="0.20"/><circle class="d-rim-g2" cx="100" cy="100" r="74" fill="none" stroke="#7ce8ff" stroke-width="2.0" opacity="0.42"/></g>'
+      + '<circle class="d-rim" cx="100" cy="100" r="74" fill="none" stroke="rgba(124,232,255,0.10)" stroke-width="0.8"/>'
+      + '<path class="p-sweep" d="" fill="#7ce8ff" opacity="0" mask="url(#pSweepM' + i + ')"/>'
+      // inactive track
+      + '<path d="' + arcPath(100, 100, 84, DIAL_START, endDeg) + '" fill="none" stroke="#0f131d" stroke-width="10"/>'
+      + '<path class="dseg-bloom-arc" d="" fill="url(#dSegBloomG' + i + ')" opacity="0"/>'
+      + '<g class="dseg-comet-g" transform="rotate(' + DIAL_START + ' 100 100)"><ellipse class="dseg-comet-orb" cx="86" cy="22" rx="26" ry="20" fill="url(#cometG' + i + ')" opacity="0"/></g>'
+      + segs
+      // redline sector marker (outer thin)
+      + '<path class="warn-arc" d="' + arcPath(100, 100, 92.5, warnStart, redStart) + '" fill="none" stroke="' + CP_AMBER + '" stroke-width="2"/>'
+      + '<path class="red-arc" d="' + arcPath(100, 100, 92.5, redStart, endDeg) + '" fill="none" stroke="' + CP_RED + '" stroke-width="2"/>'
+      + tickMarks(car, dialMax, { outer: 76, majorLen: 6, midLen: 3.5, minorColor: '#56627c', majorW: 1.6, labelR: 61, labelSize: (Math.round(dialMax / 1000) > 12 ? 9.5 : 10.5) + 0.8, labelColor: '#dceeff', majorColor: '#b9cbe0', majorGlow: false, quarter: true, labelFont: FONT_DIGI, labelWeight: 700, labelEvery: Math.round(dialMax / 1000) > 12 ? 2 : 1 })
+      // leading tip (virtual pointer)
+      + '<g class="tip" transform="rotate(' + DIAL_START + ' 100 100)">'
+      + '  <ellipse class="tip-glow-c" cx="100" cy="16" rx="16" ry="23" fill="url(#tipGC' + i + ')" opacity="0.75"/>'
+      + '  <ellipse class="tip-glow-w" cx="100" cy="16" rx="5.8" ry="13.8" fill="url(#tipGW' + i + ')" opacity="0.78"/>'
+      + '  <line class="tip-line" x1="100" y1="24" x2="100" y2="8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>'
+      + '</g>'
+      // center readouts
+      + '<circle class="p-halo" cx="' + (i === 0 ? 98.1 : 100) + '" cy="91.6" r="27" fill="url(#pHaloG' + i + ')" stroke="none" opacity="0"/>'
+      + '<text class="center-gear" x="' + (i === 0 ? 98.1 : 100) + '" y="106" text-anchor="middle" fill="' + CP_WHITE + '" font-family="' + FONT_DIGI + '" font-size="42" font-weight="700" style="font-variant-numeric:tabular-nums">' + (i + 1) + '</text>'
+      + '<ellipse class="p-divider-glow" cx="100" cy="111.5" rx="19" ry="2.6" fill="url(#pDivG' + i + ')" opacity="0.7"/>'
+      + '<line class="p-divider" x1="84" y1="111.5" x2="116" y2="111.5" stroke="rgba(190,215,240,0.55)" stroke-width="0.6"/>'
+      + '<ellipse class="rpm-glow-amb" cx="100" cy="124.4" rx="21" ry="8.5" fill="url(#pDivG' + i + ')" opacity="0.38"/>'
+      + '<text class="rpm-glow" x="100" y="128.6" text-anchor="middle" fill="none" stroke="#8fa3c4" stroke-width="1.4" stroke-linejoin="round" font-family="' + FONT_DIGI + '" font-size="12" font-weight="700" letter-spacing="0.6" style="font-variant-numeric:tabular-nums" opacity="0.14">0</text>'
+      + '<text class="rpm-read" x="100" y="128.6" text-anchor="middle" fill="#8fa3c4" font-family="' + FONT_DIGI + '" font-size="12" font-weight="700" letter-spacing="0.6" style="font-variant-numeric:tabular-nums">0</text>'
+      + '<text x="100" y="139" text-anchor="middle" fill="#4d5a75" font-family="' + FONT_NUM + '" font-size="6" font-weight="600" letter-spacing="1.4">RPM</text>'
+      + '</svg>';
+  }
+
+
+  // DIGITAL OLED: RPM-reactive colour energy (cool white/ice -> cyan -> amber -> orange -> crimson)
+  function hexLerp(a, b, t) {
+    t = Math.max(0, Math.min(1, t));
+    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    var r = Math.round(((pa >> 16) & 255) + (((pb >> 16) & 255) - ((pa >> 16) & 255)) * t);
+    var g = Math.round(((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * t);
+    var bl = Math.round((pa & 255) + ((pb & 255) - (pa & 255)) * t);
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+  }
+  function rgbaOf(hex, a) {
+    var p = parseInt(hex.slice(1), 16);
+    return 'rgba(' + ((p >> 16) & 255) + ',' + ((p >> 8) & 255) + ',' + (p & 255) + ',' + a.toFixed(3) + ')';
+  }
+  function digitalEnergy(rpm, car) {
+    var yellow = yellowOf(car), red = car.redline;
+    var col, energy, zone;
+    var f = rpm / Math.max(1, yellow);
+    if (rpm >= red) {
+      col = '#ff1e38'; energy = 1; zone = 3;
+    } else if (rpm >= yellow) {
+      var t = (rpm - yellow) / Math.max(1, red - yellow);
+      col = hexLerp('#ffb300', '#ff5200', t); energy = 0.82 + 0.14 * t; zone = 2;
+    } else if (f < 0.30) {
+      col = hexLerp('#eef6ff', '#bfeaff', f / 0.30); energy = 0.22 + 0.1 * (f / 0.30); zone = 0;
+    } else if (f < 0.62) {
+      var t1 = (f - 0.30) / 0.32;
+      col = hexLerp('#5ce1ff', '#00e5ff', t1); energy = 0.42 + 0.16 * t1; zone = 0;
+    } else {
+      // 62%..100% of yellow: electric cyan -> turquoise-gold -> champagne -> amber (reaches amber right at yellow)
+      var t2 = (f - 0.62) / 0.38;
+      col = t2 < 0.4 ? hexLerp('#00e5ff', '#3df5d4', t2 / 0.4)
+          : t2 < 0.75 ? hexLerp('#3df5d4', '#ffd166', (t2 - 0.4) / 0.35)
+          : hexLerp('#ffd166', '#ffaa00', (t2 - 0.75) / 0.25);
+      energy = 0.58 + 0.22 * t2; zone = 1;
+    }
+    return { col: col, energy: energy, zone: zone };
+  }
+
+  // v15: cache every per-slot DOM reference once (no querySelector / querySelectorAll inside the update path)
+  function cacheSlotRefs(slot) {
+    var tip = slot.querySelector('.tip');
+    var segs = Array.prototype.slice.call(slot.querySelectorAll('.dseg')).map(function (el) {
+      return { el: el, base: el.dataset.c, r: el.dataset.r, stroke: el.getAttribute('stroke') };
+    });
+    slot._refs = {
+      rr: slot.querySelector('.rpm-read'),
+      rg: slot.querySelector('.rpm-glow'),
+      rgAmb: slot.querySelector('.rpm-glow-amb'),
+      needle: slot.querySelector('.needle'),
+      needleShadow: slot.querySelector('.needle-shadow-g'),
+      tip: tip,
+      tipLine: tip ? tip.querySelector('.tip-line') : null,
+      tipGW: tip ? tip.querySelector('.tip-glow-w') : null,
+      tipGC: tip ? tip.querySelector('.tip-glow-c') : null,
+      segs: segs,
+      bloomArc: slot.querySelector('.dseg-bloom-arc'),
+      cometG: slot.querySelector('.dseg-comet-g'),
+      cometOrb: slot.querySelector('.dseg-comet-orb'),
+      gStops: Array.prototype.slice.call(slot.querySelectorAll('.gstop-s, .gstop-t, .gstop-d')),
+      rim: slot.querySelector('.d-rim'),
+      rimG: slot.querySelector('.d-rim-glow'),
+      rimG1: slot.querySelector('.d-rim-g1'),
+      rimG2: slot.querySelector('.d-rim-g2'),
+      amb: slot.querySelector('.d-ambient'),
+      sw: slot.querySelector('.p-sweep'),
+      dv: slot.querySelector('.p-divider'),
+      dvG: slot.querySelector('.p-divider-glow'),
+      halo: slot.querySelector('.p-halo'),
+      cg: slot.querySelector('.center-gear')
+    };
+    slot._c = {};
+    slot._lastDeg = null; slot._lastRpm = null; slot._lastZone = null; slot._lastStyle = null; slot._lastTxt = null;
+    slot._wake = true;
+  }
+  // dirty-checked attribute writers: identical strings are never re-written (zero visual change, no redundant style/paint work)
+  function setA(slot, key, el, name, val) {
+    if (el && slot._c[key] !== val) { slot._c[key] = val; el.setAttribute(name, val); }
+  }
+  function setF(slot, key, el, val) {
+    if (el && slot._c[key] !== val) { slot._c[key] = val; el.style.filter = val; }
+  }
+  function setSegStroke(rec, col) {
+    if (rec && rec.stroke !== col) { rec.stroke = col; rec.el.setAttribute('stroke', col); }
+  }
+  function setGlowColor(slot, stops, col) {
+    if (!stops || !stops.length || slot._c.glowCol === col) return;
+    slot._c.glowCol = col;
+    for (var k = 0; k < stops.length; k++) stops[k].setAttribute('stop-color', col);
+  }
+  function sectorPath(aStart, aEnd, rOuter) {
+    var span = aEnd - aStart;
+    if (span <= 0.2) return '';
+    var p1 = polarToXY(100, 100, rOuter, aStart);
+    var p2 = polarToXY(100, 100, rOuter, aEnd);
+    return 'M 100 100 L ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) + ' A ' + rOuter + ' ' + rOuter + ' 0 ' + (span > 180 ? 1 : 0) + ' 1 ' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + ' Z';
+  }
+
+  function updateDial(slot, i, rpm, car) {
+    if (!slot._refs) cacheSlotRefs(slot);
+    var R = slot._refs;
+    var dialMax = getDialMax(car);
+    var over = rpm >= car.redline;
+    var zone = rpmZone(rpm, car);
+    var warn = zone === 1;
+    var deg = degFor(rpm, dialMax);
+    var degKey = f1(deg);
+    var rpmKey = Math.round(rpm);
+    var digital = style === 'digital';
+    // DIGITAL near/at redline: the 5 Hz pulse + 1.6 s halo breath animate even at constant RPM
+    var pulsing = digital && rpm >= car.redline * 0.93;
+    if (!slot._wake && !pulsing && slot._lastStyle === style && slot._lastDeg === degKey && slot._lastRpm === rpmKey && slot._lastZone === zone) {
+      perfSkipped++;
+      return;
+    }
+    slot._wake = false;
+    slot._lastStyle = style; slot._lastDeg = degKey; slot._lastRpm = rpmKey; slot._lastZone = zone;
+    perfDialUpdates++;
+    slot.classList.toggle('is-over', over);
+    slot.classList.toggle('is-warn', warn);
+    var rpmTxt = String(rpmKey);
+    var rr = R.rr;
+    if (rr && slot._lastTxt !== rpmTxt) { slot._lastTxt = rpmTxt; rr.textContent = rpmTxt; }
+    if (style === 'analog') {
+      var tf = 'rotate(' + degKey + ' 100 100)';
+      setA(slot, 'ntf', R.needle, 'transform', tf);
+      setA(slot, 'nstf', R.needleShadow, 'transform', 'translate(1.5 1.5) ' + tf);
+      var body = slot.querySelector('.needle-body');
+      if (rr) {
+        var lcdFill = over ? '#FF2A4B' : warn ? '#FFB800' : '#E4F1FA';
+        setA(slot, 'rrfill', rr, 'fill', lcdFill);
+        setF(slot, 'rrf', rr, 'drop-shadow(0 0 1.6px ' + (over ? 'rgba(255,42,75,0.7)' : warn ? 'rgba(255,184,0,0.7)' : 'rgba(228,241,250,0.55)') + ')');
+      }
+    } else if (digital) {
+      var tip = R.tip;
+      setA(slot, 'ttf', tip, 'transform', 'rotate(' + degKey + ' 100 100)');
+      var en = digitalEnergy(rpm, car);
+      var pulse = over ? 0.78 + 0.22 * Math.sin(performance.now() / 1000 * Math.PI * 2 * 5) : 1;
+      var ecol = en.col;
+      var tipLine = R.tipLine;
+      setA(slot, 'tipstroke', tipLine, 'stroke', over ? '#ffd9de' : '#ffffff');
+      // v16: zero-filter GPU radialGradient glow (color updated on stops only when ecol changes)
+      setGlowColor(slot, R.gStops, ecol);
+      setA(slot, 'tipgw', R.tipGW, 'opacity', Math.min(1, 0.65 + 0.22 * en.energy).toFixed(3));
+      setA(slot, 'tipgco', R.tipGC, 'opacity', Math.min(1, 0.65 + 0.35 * en.energy * pulse).toFixed(3));
+      if (rr) {
+        setA(slot, 'rrfill', rr, 'fill', rpm < yellowOf(car) * 0.30 ? '#d6e6f5' : ecol);
+        var rg = R.rg;
+        if (rg) {
+          var rgCol = rpm < yellowOf(car) * 0.30 ? '#d6e6f5' : ecol;
+          if (slot._lastGTxt !== rpmTxt) { slot._lastGTxt = rpmTxt; rg.textContent = rpmTxt; }
+          setA(slot, 'rgstroke', rg, 'stroke', rgCol);
+          setA(slot, 'rgop', rg, 'opacity', Math.min(0.18, 0.08 + 0.09 * en.energy * pulse).toFixed(3));
+          setA(slot, 'rgamb', R.rgAmb, 'opacity', Math.min(0.68, 0.30 + 0.36 * en.energy * pulse).toFixed(3));
+        }
+      }
+      var litCount = 0;
+      var segs = R.segs;
+      for (var s = 0; s < segs.length; s++) {
+        if (rpm > 0 && ((s + 0.5) / DIGI_SEGS) * dialMax <= rpm) litCount = s + 1;
+      }
+      for (var s2 = 0; s2 < segs.length; s2++) {
+        var rec = segs[s2];
+        var el = rec.el;
+        var lit = s2 < litCount;
+        if (lit) {
+          // lit arc carries the live RPM energy colour across the whole sweep: tail slightly cooler,
+          // leading ~9 segments + tip at full energy with a comet bloom. Yellow/red zone segments keep their hierarchy tint.
+          var base = rec.base;
+          var near = litCount - 1 - s2;
+          var lead = Math.min(1, near / 9);
+          var segCol;
+          if (rec.r === '0') {
+            var tail = hexLerp('#eef6ff', ecol, 0.55);
+            segCol = hexLerp(ecol, tail, lead);
+            if (en.zone === 0 && rpm < yellowOf(car) * 0.30) segCol = hexLerp('#eef6ff', ecol, 0.6 - 0.3 * lead);
+          } else {
+            segCol = hexLerp(base, ecol, near < 9 ? 0.45 * (1 - lead) : 0.15);
+          }
+          setSegStroke(rec, segCol);
+        } else {
+          setSegStroke(rec, rec.r === '1' ? 'rgba(255,0,60,0.22)' : rec.r === '2' ? 'rgba(255,184,0,0.24)' : '#161b28');
+        }
+      }
+      // v16: 2 radialGradient arc sectors replace 120 blurred paths (0 feGaussianBlur)
+      var sweepDegAll = Math.max(0, Math.min(DIAL_SWEEP, deg - DIAL_START));
+      if (rpm > 0 && sweepDegAll > 0.5) {
+        var bEnd = DIAL_START + sweepDegAll + 1.5;
+        var bStart = DIAL_START - 1.5;
+        setA(slot, 'blmd', R.bloomArc, 'd', sectorPath(bStart, bEnd, 99));
+        setA(slot, 'blmop', R.bloomArc, 'opacity', Math.min(1, 0.56 + 0.40 * en.energy * pulse).toFixed(3));
+        setA(slot, 'cmttf', R.cometG, 'transform', 'rotate(' + degKey + ' 100 100)');
+        setA(slot, 'cmtop', R.cometOrb, 'opacity', Math.min(1, 0.45 + 0.48 * en.energy * pulse).toFixed(3));
+      } else {
+        setA(slot, 'blmop', R.bloomArc, 'opacity', '0');
+        setA(slot, 'cmtop', R.cometOrb, 'opacity', '0');
+      }
+      var rim = R.rim;
+      if (rim) {
+        setA(slot, 'rimstroke', rim, 'stroke', rgbaOf(ecol, 0.08 + 0.3 * en.energy * pulse));
+        var rimOp = en.energy > 0.55 ? Math.min(1, (en.energy - 0.55) / 0.45 * pulse).toFixed(3) : '0';
+        setA(slot, 'rimg1s', R.rimG1, 'stroke', ecol);
+        setA(slot, 'rimg2s', R.rimG2, 'stroke', ecol);
+        setA(slot, 'rimgop', R.rimG, 'opacity', rimOp);
+      }
+      var amb = R.amb;
+      if (amb) {
+        setA(slot, 'ambfill', amb, 'fill', ecol);
+        setA(slot, 'ambop', amb, 'opacity', (0.03 + 0.13 * en.energy * pulse).toFixed(3));
+      }
+      // Porsche 992 radial sweep trail: translucent sector from dial start to current RPM, fading toward the center
+      var sw = R.sw;
+      if (sw) {
+        var sweepDeg = Math.max(0, Math.min(DIAL_SWEEP, deg - DIAL_START));
+        if (rpm > 0 && sweepDeg > 0.5) {
+          var q1 = polarToXY(100, 100, 78.5, DIAL_START);
+          var q2 = polarToXY(100, 100, 78.5, DIAL_START + sweepDeg);
+          setA(slot, 'swd', sw, 'd', 'M 100 100 L ' + q1[0].toFixed(2) + ' ' + q1[1].toFixed(2) + ' A 78.5 78.5 0 ' + (sweepDeg > 180 ? 1 : 0) + ' 1 ' + q2[0].toFixed(2) + ' ' + q2[1].toFixed(2) + ' Z');
+          setA(slot, 'swfill', sw, 'fill', ecol);
+          setA(slot, 'swop', sw, 'opacity', (0.16 + 0.16 * en.energy * pulse).toFixed(3));
+        } else {
+          setA(slot, 'swop', sw, 'opacity', '0');
+        }
+      }
+      var dv = R.dv;
+      if (dv) {
+        setA(slot, 'dvstroke', dv, 'stroke', rgbaOf(en.zone === 0 && rpm < yellowOf(car) * 0.30 ? '#cfe2f5' : ecol, 0.45 + 0.35 * en.energy));
+        setA(slot, 'dvgop', R.dvG, 'opacity', Math.min(1, 0.55 + 0.42 * en.energy * pulse).toFixed(3));
+      }
+      var halo = R.halo;
+      if (halo) {
+        // borderless radial glow: breathes gently (~1.6 s cycle) at redline, faint warm pre-glow from 93 %
+        var red = car.redline;
+        var near = Math.max(0, Math.min(1, (rpm - red * 0.93) / (red * 0.07)));
+        var hOp;
+        if (rpm >= red) {
+          var breath = 0.5 + 0.5 * Math.sin(performance.now() / 1600 * Math.PI * 2);
+          hOp = (0.78 + 0.22 * breath).toFixed(3);
+        } else if (near > 0) {
+          hOp = (0.30 * near).toFixed(3);
+        } else {
+          hOp = '0';
+        }
+        setA(slot, 'halo', halo, 'opacity', hOp);
+      }
+      setA(slot, 'cg', R.cg, 'fill', over ? '#ff4d6d' : warn ? CP_AMBER : CP_WHITE);
+    }
+  }
+
+  // v9 perf counters (debug / automated verification)
+  var perfDialUpdates = 0;
+  var perfWarmAll = false;
+  var warmAllDials = false;     // finger touching the cluster: every dial live
+  var wheelWarm = false;
+  var wheelWarmTimer = null;
+  var lastVisStart = null;
+  var dialRpmCache = [];
+  var perfSkipped = 0;
+  var perfRendered = [];
+  var trackEl = document.getElementById('carouselTrack');
+  var viewportEl = document.getElementById('carouselViewport');
+  var trackKey = '';
+  var slotEls = [];
+
+  function ensureTrack(car) {
+    var key = car.id + '|' + style + '|' + car.gears.length + '|' + car.redline + '|' + car.yellowRpm + '|' + car.maxRpm;
+    if (key === trackKey) return;
+    trackKey = key;
+    var html = '';
+    for (var i = 0; i < car.gears.length; i++) {
+      var svg = style === 'analog' ? buildAnalogDial(i, car) : buildDigitalDial(i, car);
+      html += '<div class="dial-slot" data-gear="' + i + '"><div class="dial-box">' + svg + '</div><div class="gear-lbl">' + (ORDINALS[i] || (i + 1)) + '</div></div>';
+    }
+    trackEl.innerHTML = html;
+    slotEls = Array.prototype.slice.call(trackEl.querySelectorAll('.dial-slot'));
+    triGeom = null;
+  }
+
+  // === WINDOW STATE: always smart-AUTO; peek = snap (720ms) -> glance 1200ms -> ease-in return (1050ms) ===
+  var heldStart = null;      // peeked window while glancing / returning
+  var holdTimer = null;
+  var returning = false;
+  var autoStart = 0;
+  var PEEK_SNAP_MS = 720;
+  var PEEK_GLANCE_MS = 1200;
+
+  function maxStartFor(car) { return Math.max(0, car.gears.length - 3); }
+
+  function rawAutoStart(car, vMps, circM) {
+    var n = car.gears.length;
+    if (vMps < 0.5) return 0;
+    var lowestSafe = n - 1;
+    for (var i = 0; i < n; i++) {
+      if (calcRpm(vMps, car.gears[i], car.finalDrive, circM) <= car.redline * 1.02) { lowestSafe = i; break; }
+    }
+    return Math.min(Math.max(0, lowestSafe), maxStartFor(car));
+  }
+
+  function autoStartWithHysteresis(car, vMps, circM) {
+    var target = rawAutoStart(car, vMps, circM);
+    var maxS = maxStartFor(car);
+    autoStart = Math.min(autoStart, maxS);
+    if (vMps < 0.5) { autoStart = 0; return 0; }
+    // shift window up only when the lowest shown gear is clearly over redline
+    while (autoStart < target) {
+      var rpmLow = calcRpm(vMps, car.gears[autoStart], car.finalDrive, circM);
+      if (rpmLow > car.redline * 1.05) autoStart++; else break;
+    }
+    // shift window down only when the gear below is comfortably under redline
+    while (autoStart > target && autoStart > 0) {
+      var rpmBelow = calcRpm(vMps, car.gears[autoStart - 1], car.finalDrive, circM);
+      if (rpmBelow < car.redline * 0.95) autoStart--; else break;
+    }
+    if (autoStart > target && autoStart === 0) autoStart = 0;
+    return autoStart;
+  }
+
+  function displayedStart() {
+    if (!currentCar) return 0;
+    var maxS = maxStartFor(currentCar);
+    if (heldStart !== null) return Math.min(Math.max(0, heldStart), maxS);
+    return Math.min(autoStart, maxS);
+  }
+
+  function clearHoldTimer() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+  function endReturn() { returning = false; trackEl.classList.remove('returning'); }
+  function scheduleRecenter() {
+    clearHoldTimer();
+    // wait for the snap to the peeked window, then a 1.2s glance, then glide back
+    holdTimer = setTimeout(function () {
+      holdTimer = null;
+      if (heldStart === null) return;
+      var auto = Math.min(autoStart, currentCar ? maxStartFor(currentCar) : 0);
+      if (Math.abs(heldStart - auto) < 0.001) { heldStart = null; renderHUD(); return; }
+      returning = true;
+      trackEl.classList.remove('no-anim');
+      trackEl.classList.add('returning');
+      heldStart = null;
+      renderHUD();
+    }, PEEK_SNAP_MS + PEEK_GLANCE_MS);
+  }
+  trackEl.addEventListener('transitionend', function (e) {
+    if (e.propertyName === 'transform' && returning && (e.target === trackEl || (trackEl.classList.contains('tri') && e.target.classList && e.target.classList.contains('dial-slot')))) endReturn();
+  });
+
+
+  // === PHONE PORTRAIT TRIANGLE: parametric diagonal orbital track driven by continuous carousel offset ===
+  var triMQ = window.matchMedia('(orientation: portrait) and (max-width: 600px)');
+  function isPhonePortrait() { return triMQ.matches; }
+  var triCur = 0;            // currently applied continuous window start
+  var triGeom = null;
+  function triMeasure() {
+    var vr = viewportEl.getBoundingClientRect();
+    var W = vr.width, H = vr.height;
+    var sim = document.body.classList.contains('is-sim');
+    var bottomReserve = sim ? 132 : 16;
+    var D = Math.min(W * 0.52, 236);
+    var sSide = 0.84;
+    var lbl = 30;
+    var yTop = 6;
+    var shiftY = 0;
+    var topLabelBottom = yTop + D + lbl;
+    var yBottom = topLabelBottom + Math.max(14, D * 0.08);
+    var sideH = D * sSide + lbl;
+    // keep bottom dials + labels above the throttle bar / pedals band
+    var maxBottom = H - bottomReserve;
+    if (yBottom + sideH > maxBottom) {
+      var avail = maxBottom - yTop;
+      var k = avail / (yBottom + sideH - yTop);
+      if (k < 1) { D *= k; yBottom = yTop + D + lbl + Math.max(14, D * 0.08); }
+    }
+    var dx = Math.min(W * 0.245, (W - D * sSide) / 2 - 6);
+    // vertically balance the triangle within the free area (below top bar, above pedals / throttle bar)
+    var freeBottom = H - (sim ? 124 : 8);
+    var clusterBottom = yBottom + D * sSide + lbl;
+    shiftY = Math.max(0, (freeBottom - clusterBottom) * 0.38);
+    yTop += shiftY; yBottom += shiftY;
+    var exitSpan = W / 2 + dx + D * sSide / 2 + 12;
+    triGeom = { W: W, H: H, D: D, sSide: sSide, lbl: lbl, yTop: yTop, yBottom: yBottom, dx: dx, exitSpan: exitSpan };
+    trackEl.style.setProperty('--tri-d', D.toFixed(1) + 'px');
+    trackEl.style.setProperty('--tri-lbl', lbl + 'px');
+    return triGeom;
+  }
+  // u = gearIndex - carouselOffset, carouselOffset = windowStart + 1
+  function triPos(u, g) {
+    var x, y, sc;
+    if (u <= -1) {
+      x = -g.dx + (u + 1) * g.exitSpan; y = g.yBottom; sc = g.sSide;
+    } else if (u < 0) {
+      var t = u + 1; // 0 at u=-1, 1 at u=0
+      x = -g.dx * (1 - t); y = g.yBottom + (g.yTop - g.yBottom) * t; sc = g.sSide + (1 - g.sSide) * t;
+    } else if (u <= 1) {
+      x = g.dx * u; y = g.yTop + (g.yBottom - g.yTop) * u; sc = 1 - (1 - g.sSide) * u;
+    } else {
+      x = g.dx + (u - 1) * g.exitSpan; y = g.yBottom; sc = g.sSide;
+    }
+    return { x: x, y: y, s: sc };
+  }
+  function triApply(start) {
+    var g = triGeom || triMeasure();
+    triCur = start;
+    trackEl.classList.add('tri');
+    trackEl.style.transform = 'none';
+    for (var i = 0; i < slotEls.length; i++) {
+      var u = i - (start + 1);
+      var p = triPos(u, g);
+      var cx = g.W / 2 + p.x;
+      var slotH = g.D + g.lbl;
+      // y is the top of the slot; keep visual center consistent when scaled about slot center
+      var cy = p.y + slotH / 2;
+      slotEls[i].style.transform = 'translate3d(' + (cx - g.D / 2).toFixed(2) + 'px, ' + (cy - slotH / 2).toFixed(2) + 'px, 0) scale(' + p.s.toFixed(4) + ')';
+      slotEls[i].style.zIndex = String(Math.round(100 - Math.abs(u) * 20));
+      slotEls[i].style.opacity = '1';
+    }
+  }
+  function triClear() {
+    if (!trackEl.classList.contains('tri')) return;
+    trackEl.classList.remove('tri');
+    trackEl.style.transform = '';
+    for (var i = 0; i < slotEls.length; i++) { slotEls[i].style.transform = ''; slotEls[i].style.zIndex = ''; slotEls[i].style.opacity = ''; }
+  }
+  function triDragStart(start, offPx) {
+    var size = triSlotSize();
+    return start - offPx / size;
+  }
+  function triSlotSize() {
+    var g = triGeom || triMeasure();
+    // finger travel for one gear step: roughly one side-dial width
+    return Math.max(90, g.D * 0.9);
+  }
+
+  // === DECEL LUG: real-RPM descent to lug floor + clutch-in ECU idle-catch rebound (per gear) ===
+  var lugArmed = [];
+  var lugReboundStart = [];
+  var lugReboundFrom = [];
+  var lugStateKey = '';
+  var lugRaf = null;
+  var LUG_ARM_FACTOR = 1.15;     // gear must have been >= 115% of idle to arm
+  var LUG_REBOUND_MS = 450;      // 260 ms up to idle+overshoot, 190 ms settle onto idle
+  function resetMotionState() {
+    lugStateKey = '';
+    launchCarKey = '';
+    lugArmed = [];
+    lugReboundStart = [];
+    lugReboundFrom = [];
+    launchActive = false;
+    launchHold = false;
+    launchEffort = 0;
+    launchRpm = 0;
+    clutchDisengaged = true;
+    launchStartRawRpm = 0;
+    lastFix = null;
+  }
+  function ensureLugState(car) {
+    var key = car.gears.length + '|' + car.gears.join(',') + '|' + car.finalDrive + '|' + car.tire + '|' + idleOf(car);
+    if (key === lugStateKey && lugArmed.length === car.gears.length) return;
+    lugStateKey = key;
+    lugArmed = [];
+    lugReboundStart = [];
+    lugReboundFrom = [];
+    for (var k = 0; k < car.gears.length; k++) { lugArmed.push(false); lugReboundStart.push(0); lugReboundFrom.push(0); }
+  }
+  function lugFloorOf(idleRpm) {
+    return Math.round(idleRpm - Math.max(120, Math.min(220, idleRpm * 0.20)));
+  }
+  // rebound: lugReboundFrom (~lugFloor) -> idle+overshoot (260 ms), then -> idle (190 ms)
+  function lugReboundRpm(dt, from, idleRpm) {
+    var overshoot = Math.round(Math.max(14, Math.min(28, idleRpm * 0.025)));
+    var peak = idleRpm + overshoot;
+    var p, sm;
+    if (dt < 260) {
+      p = dt / 260;
+      sm = p * p * (3 - 2 * p);
+      return from + (peak - from) * sm;
+    }
+    p = Math.min(1, (dt - 260) / 190);
+    sm = p * p * (3 - 2 * p);
+    return peak + (idleRpm - peak) * sm;
+  }
+  function anyLugReboundActive() {
+    for (var k = 0; k < lugReboundStart.length; k++) if (lugReboundStart[k] > 0) return true;
+    return false;
+  }
+  // keeps renderHUD running at 60fps while any rebound animates (GPS ticks are ~1 Hz), stops when all finish
+  function lugAnimFrame() {
+    lugRaf = null;
+    renderHUD();
+    if (anyLugReboundActive() && lugRaf === null) lugRaf = requestAnimationFrame(lugAnimFrame);
+  }
+  function scheduleLugAnim() {
+    if (lugRaf === null) lugRaf = requestAnimationFrame(lugAnimFrame);
+  }
+
+  // === 1ST-GEAR DYNAMIC CLUTCH-SLIP LAUNCH (driven by real throttle / real speed, no fixed timer) ===
+  var launchArmed = true;
+  var launchActive = false;
+  var launchHold = false;          // after lock-up / cancel: keep showing the follower until it meets the normal 1st-gear value
+  var launchRpm = 0;               // smoothed follower (0 = not initialised)
+  var launchEffort = 0;            // smoothed launch intensity 0..1
+  var launchLastT = 0;
+  var launchPrevSpeed = 0;
+  var launchAccel = 0;             // smoothed positive acceleration (LIVE GPS effort)
+  var launchCarKey = '';
+  var clutchDisengaged = true;     // SIM 1st gear: clutch in (stopped, or lug-floor clutch-in rebound, even while still rolling)
+  var launchStartRawRpm = 0;       // 1st-gear rawRpm when the launch / rolling re-launch began
+  function launchLockOf(idleRpm, redline, e) {
+    return idleRpm * 1.45 + (e * e) * Math.max(idleRpm * 1.8, (redline - idleRpm) * 0.28);
+  }
+  function launchFreeRevOf(idleRpm, redline, e) {
+    return idleRpm + (0.55 * e + 0.45 * e * e) * Math.max(idleRpm * 3.0, (redline - idleRpm) * 0.56);
+  }
+  function ensureLaunchState(car) {
+    var key = car.gears.length + '|' + car.gears.join(',') + '|' + car.finalDrive + '|' + car.tire + '|' + idleOf(car);
+    if (key === launchCarKey) return;
+    launchCarKey = key;
+    launchArmed = true;
+    launchActive = false;
+    launchHold = false;
+    launchRpm = 0;
+    launchEffort = 0;
+    launchAccel = 0;
+    launchLastT = 0;
+    clutchDisengaged = true;
+    launchStartRawRpm = 0;
+  }
+  function launchBusy() { return launchActive || launchHold; }
+
+  function renderHUD() {
+    // deadband: at/below 0.25 m/s (~0.56 mph / 0.9 km/h) show 0 cleanly (rejects GPS red-light drift)
+    var displaySpeed = speedMps <= IDLE_DEADBAND_MPS ? 0 : (unit === 'mph' ? speedMps * MPS_TO_MPH : speedMps * MPS_TO_KMH);
+    // v10: standby shows 0; moving-start ignition ramps the displayed speed up to live speed
+    if (!ignitionStarted) displaySpeed = 0;
+    else if (ignitionAnimStart && ignitionMoving) displaySpeed *= ignitionMoveProgress(ignitionAnimNow);
+    speedValEl.textContent = String(Math.round(displaySpeed));
+    unitBadgeEl.textContent = unit === 'mph' ? 'MPH' : 'KM/H';
+    if (!currentCar) return;
+    var circM = tireCircumferenceM(effectiveTire(currentCar));
+    autoStartWithHysteresis(currentCar, speedMps, circM);
+    ensureTrack(currentCar);
+    var start = displayedStart();
+    if (isPhonePortrait()) {
+      triMeasure();
+      if (!dragging) triApply(start);
+    } else {
+      triClear();
+      if (!dragging) {
+        trackEl.style.setProperty('--win-start', String(start));
+        trackEl.style.setProperty('--drag', '0px');
+      }
+    }
+    // Per gear: launch / stopped -> idle floor. While decelerating with the clutch still engaged
+    // (armed), the dial follows the REAL calculated RPM below idle down to lugFloor (~640 at idle 800);
+    // only when real RPM reaches lugFloor does the clutch-in rebound lugFloor -> idle+overshoot -> idle play.
+    var idleRpm = idleOf(currentCar);
+    var lugFloor = lugFloorOf(idleRpm);
+    var lugNow = performance.now();
+    var lugActive = false;
+    ensureLugState(currentCar);
+    // --- dynamic launch state machine ---
+    ensureLaunchState(currentCar);
+    // SIM only: LIVE GPS cannot measure throttle / clutch bite, so GPS keeps the plain idle floor.
+    var launchSimOnly = mode === 'sim';
+    if (!launchSimOnly) { launchActive = false; launchHold = false; launchEffort = 0; launchRpm = idleRpm; }
+    var launchDt = launchLastT ? Math.min(0.1, Math.max(0, (lugNow - launchLastT) / 1000)) : 0.016;
+    launchLastT = lugNow;
+    var launchRaw1 = speedMps <= IDLE_DEADBAND_MPS ? 0 : calcRpm(speedMps, currentCar.gears[0], currentCar.finalDrive, circM);
+    var launchRedline = currentCar.redline || (idleRpm + 6700);
+    var launchStopped = speedMps <= IDLE_DEADBAND_MPS;
+    // clutch state (SIM 1st gear): disengaged when stopped, or when 1st gear hits the lug floor and the
+    // clutch-in rebound (640 -> 820 -> 800) starts, even if the car is still rolling.
+    if (launchSimOnly) {
+      if (launchStopped) clutchDisengaged = true;
+      var lugRaw1 = launchRaw1;
+      if (!launchActive && lugArmed[0] && lugRaw1 < idleRpm && lugRaw1 <= lugFloor) clutchDisengaged = true;
+      if (!launchActive && clutchDisengaged && throttleDepth > 0.03 && brakeDepth === 0) {
+        // launch from a stop, or rolling re-launch after clutch-in
+        launchActive = true; launchArmed = false; launchHold = false;
+        launchStartRawRpm = Math.min(launchRaw1, idleRpm);
+        lugReboundStart[0] = 0;             // cancel any remaining 1st-gear rebound
+      }
+    } else {
+      clutchDisengaged = false;
+    }
+    // effort: fast smoothed throttle (attack 0.05 s, release 0.12 s); kept live so lock point follows the foot
+    var effortTarget = launchSimOnly ? Math.max(0, Math.min(1, throttleDepth)) : 0;
+    if (launchSimOnly && brakeDepth > 0) effortTarget = 0;
+    var effortTau = effortTarget > launchEffort ? 0.05 : 0.12;
+    launchEffort += (effortTarget - launchEffort) * (1 - Math.exp(-launchDt / effortTau));
+    if (launchEffort < 0.002) launchEffort = 0;
+    var e = Math.max(0, Math.min(1, launchEffort));
+    var launchLockRpm = launchLockOf(idleRpm, launchRedline, e);
+    if (launchActive && launchRaw1 >= launchLockRpm) {   // clutch fully locked: hand over to real 1st-gear RPM
+      launchActive = false; launchArmed = false; launchHold = true; clutchDisengaged = false;
+    }
+    if (launchActive && launchStopped && throttleDepth <= 0.03) { launchActive = false; launchHold = true; }
+    if (launchActive && brakeDepth > 0.2 && launchStopped) { launchActive = false; launchHold = true; }
+    if (!(launchRpm > 0)) launchRpm = idleRpm;
+    var freeRevRpm = launchFreeRevOf(idleRpm, launchRedline, e);
+    var launchU = Math.max(0, Math.min(1, (launchRaw1 - launchStartRawRpm) / Math.max(200, launchLockRpm - launchStartRawRpm)));
+    var launchEngage = launchU * launchU * (3 - 2 * launchU);
+    var launchWheel = Math.max(idleRpm, launchRaw1);
+    var launchTarget = launchActive ? freeRevRpm * (1 - launchEngage) + launchWheel * launchEngage : launchWheel;
+    var launchTau = launchTarget >= launchRpm ? 0.045 : 0.11;
+    launchRpm += (launchTarget - launchRpm) * (1 - Math.exp(-launchDt / launchTau));
+    // === v9 RENDER CULLING: visible 3 dials + lookahead pre-warm + touch-to-warm-all ===
+    var nSlots = slotEls.length;
+    var renderMask = [];
+    var warmAll = warmAllDials || dragging || heldStart !== null || returning || wheelWarm;
+    var visBase = Math.round(start);
+    if (lastVisStart !== null && visBase !== lastVisStart) warmAll = true;   // window moved this frame: every dial live in the same frame (zero pop-in)
+    lastVisStart = visBase;
+    perfRendered = [];
+    var k;
+    if (warmAll) {
+      for (k = 0; k < nSlots; k++) renderMask[k] = true;
+    } else {
+      for (k = 0; k < nSlots; k++) renderMask[k] = false;
+      for (k = visBase; k < visBase + 3 && k < nSlots; k++) if (k >= 0) renderMask[k] = true;
+      // Lookahead: wake the dial that will slide in before the window actually shifts.
+      // Margin ~1200-1500 RPM (1 Hz GPS can jump 1000-2000 RPM/s in 1st/2nd gear).
+      var margin = Math.max(1200, Math.round((currentCar.redline || 7000) * 0.18));
+      var upV = speedMps, downV = speedMps;
+      if (mode === 'gps') { upV = Math.max(speedMps, gpsTargetMps); downV = Math.min(speedMps, gpsTargetMps); }
+      var rl = currentCar.redline;
+      if (visBase + 3 < nSlots && visBase < maxStartFor(currentCar) && upV > IDLE_DEADBAND_MPS) {
+        // window slides up once gear[visBase] exceeds redline * 1.05
+        if (calcRpm(upV, currentCar.gears[visBase], currentCar.finalDrive, circM) >= rl * 1.05 - margin) renderMask[visBase + 3] = true;
+      }
+      if (visBase - 1 >= 0) {
+        // window slides down once gear[visBase-1] drops under redline * 0.95 (or the car stops: speed < 0.5 m/s)
+        var below = downV <= IDLE_DEADBAND_MPS ? 0 : calcRpm(downV, currentCar.gears[visBase - 1], currentCar.finalDrive, circM);
+        if (below <= rl * 0.95 + margin) renderMask[visBase - 1] = true;
+      }
+    }
+    perfWarmAll = warmAll;
+    dialRpmCache = [];
+    for (var i = 0; i < slotEls.length; i++) {
+      var rawRpm = speedMps <= IDLE_DEADBAND_MPS ? 0 : calcRpm(speedMps, currentCar.gears[i], currentCar.finalDrive, circM);
+      if (rawRpm >= idleRpm * LUG_ARM_FACTOR) lugArmed[i] = true;
+      var rpm;
+      if (rawRpm >= idleRpm) {
+        lugReboundStart[i] = 0;                 // accelerating again: cancel rebound, follow real RPM with zero lag
+        rpm = rawRpm;
+      } else if (lugArmed[i]) {
+        if (rawRpm > lugFloor) {
+          rpm = rawRpm;                        // clutch still engaged: track real RPM (slow coast = slow descent)
+        } else {
+          lugArmed[i] = false;                 // real RPM reached the lug floor: clutch-in trigger
+          lugReboundStart[i] = lugNow;
+          lugReboundFrom[i] = lugFloor;        // always start from the floor (even after a big GPS jump)
+          rpm = lugFloor;
+          lugActive = true;
+        }
+      } else if (lugReboundStart[i] > 0) {
+        var lugDt = lugNow - lugReboundStart[i];
+        if (lugDt >= LUG_REBOUND_MS) {
+          lugReboundStart[i] = 0;
+          rpm = idleRpm;
+        } else {
+          rpm = lugReboundRpm(lugDt, lugReboundFrom[i], idleRpm);
+          lugActive = true;
+        }
+      } else {
+        rpm = idleRpm;                         // disarmed & settled: launch from 0 / stopped
+      }
+      if (launchSimOnly && i === 0 && launchHold && !launchActive) {
+        // blend out: meet the normal value (real RPM, idle, or the lug descent) without a jump
+        if ((rawRpm < idleRpm && speedMps > IDLE_DEADBAND_MPS) || Math.abs(launchRpm - rpm) < 4) launchHold = false;
+        else rpm = launchRpm;
+      }
+      if (launchSimOnly && i === 0 && launchActive) {
+        rpm = launchRpm;
+      }
+      // v10: ignition standby rests every dial at 0 RPM; the crank animation overrides the displayed RPM
+      if (!ignitionStarted) rpm = 0;
+      else if (ignitionAnimStart) rpm = ignitionDisplayRpm(rpm, ignitionAnimNow);
+      // v9: render only the visible 3 dials (+ lookahead neighbour / touch-warm-all); lug/launch math above still runs for every gear
+      dialRpmCache[i] = rpm;
+      if (renderMask[i]) {
+        // v9: restore visibility synchronously in the same frame the dial wakes (visible 3 / lookahead / touch) -> zero pop-in
+        if (slotEls[i]._visHidden) { slotEls[i]._visHidden = false; slotEls[i].style.visibility = ''; }
+        updateDial(slotEls[i], i, rpm, currentCar);
+        perfDialUpdates++;
+        perfRendered.push(i);
+      } else {
+        // v9: off-screen, non-prewarmed dial -> compositor skips it (layout geometry unchanged)
+        if (!slotEls[i]._visHidden) { slotEls[i]._visHidden = true; slotEls[i].style.visibility = 'hidden'; }
+      }
+    }
+    if (lugActive) scheduleLugAnim();
+  }
+
+  function applyStyle(nextStyle) {
+    style = nextStyle;
+    try { localStorage.setItem(LS_STYLE, style); } catch (e) {}
+    document.querySelectorAll('.style-btn').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.style === style);
+    });
+    renderHUD();
+  }
+  document.querySelectorAll('.style-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { applyStyle(btn.dataset.style); });
+  });
+
+  document.getElementById('unitToggle').addEventListener('click', function () {
+    unit = unit === 'mph' ? 'kmh' : 'mph';
+    try { localStorage.setItem(LS_UNIT, unit); } catch (e) {}
+
+    renderHUD();
+  });
+
+  // === DIRECT DRAG / SWIPE ON THE CLUSTER ===
+  var dragging = false;
+  var dragPointerId = null;
+  var dragOrigin = 0;
+  var dragStartWin = 0;
+  var dragMoved = false;
+  var dragLastPos = 0;
+  var dragLastT = 0;
+  var dragVel = 0;
+
+  function verticalMode() {
+    return !isPhonePortrait() && window.matchMedia('(orientation: portrait) and (max-width: 640px)').matches;
+  }
+  function slotSize() {
+    if (isPhonePortrait()) return triSlotSize();
+    var r = viewportEl.getBoundingClientRect();
+    return (verticalMode() ? r.height : r.width) / 3;
+  }
+
+  function triVisualStart() {
+    // read the live (possibly mid-transition) position of slot 0 from its computed transform
+    if (!slotEls.length || !triGeom) return triCur;
+    var g = triGeom;
+    var best = null;
+    for (var i = 0; i < slotEls.length; i++) {
+      var t = getComputedStyle(slotEls[i]).transform;
+      var m;
+      try { m = new DOMMatrixReadOnly(t === 'none' ? undefined : t); } catch (e) { continue; }
+      var slotH = g.D + g.lbl;
+      var cx = m.m41 + g.D / 2;
+      var cy = m.m42 + slotH / 2;
+      var x = cx - g.W / 2;
+      var top = cy - slotH / 2;
+      var u;
+      var onBottom = Math.abs(top - g.yBottom) < 0.75;
+      if (!onBottom && top < g.yBottom - 0.5 && top > g.yTop + 0.5) {
+        var tt = (top - g.yBottom) / (g.yTop - g.yBottom);
+        u = x <= 0 ? -1 + tt : 1 - tt;
+      } else if (x <= -g.dx + 0.5) {
+        u = -1 + (x + g.dx) / g.exitSpan;
+      } else if (x >= g.dx - 0.5) {
+        u = 1 + (x - g.dx) / g.exitSpan;
+      } else {
+        u = x / g.dx;
+      }
+      var start = i - u - 1;
+      if (best === null || Math.abs(u) < Math.abs(best.u)) best = { u: u, start: start };
+    }
+    return best ? best.start : triCur;
+  }
+
+  function visualStart() {
+    var t = getComputedStyle(trackEl).transform;
+    var px = 0;
+    try { var m = new DOMMatrixReadOnly(t === 'none' ? undefined : t); px = verticalMode() ? m.m42 : m.m41; } catch (err) { px = 0; }
+    return -px / (slotSize() || 1);
+  }
+
+  viewportEl.addEventListener('pointerdown', function (e) {
+    if (!currentCar || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (ignitionConsumedTap) { ignitionConsumedTap = false; return; }   // v10: the igniting tap never starts a drag
+    // v9: finger touches the cluster -> wake every dial right now (before any movement) and boost GPS loop to 60 fps
+    warmAllDials = true;
+    clusterTouch = true;
+    renderHUD();
+    if (mode === 'gps') startGpsLoop();
+    dragging = true;
+    dragMoved = false;
+    dragPointerId = e.pointerId;
+    dragOrigin = verticalMode() ? e.clientY : e.clientX;
+    dragLastPos = dragOrigin;
+    dragLastT = performance.now();
+    dragVel = 0;
+    // grab wherever the cluster visually is (mid-snap or mid-return) and follow the finger
+    clearHoldTimer();
+    var vis = isPhonePortrait() ? triVisualStart() : visualStart();
+    endReturn();
+    trackEl.classList.add('no-anim');
+    dragStartWin = Math.round(vis * 1000) / 1000;
+    if (isPhonePortrait()) triApply(dragStartWin);
+    else {
+      trackEl.style.setProperty('--win-start', String(dragStartWin));
+      trackEl.style.setProperty('--drag', '0px');
+    }
+    try { viewportEl.setPointerCapture(e.pointerId); } catch (err) {}
+    viewportEl.classList.add('dragging');
+  });
+
+  viewportEl.addEventListener('pointermove', function (e) {
+    if (!dragging || e.pointerId !== dragPointerId) return;
+    var pos = verticalMode() ? e.clientY : e.clientX;
+    var dx = pos - dragOrigin;
+    if (Math.abs(dx) > 4) dragMoved = true;
+    var now = performance.now();
+    if (now > dragLastT) dragVel = (pos - dragLastPos) / (now - dragLastT);
+    dragLastPos = pos;
+    dragLastT = now;
+    var size = slotSize() || 1;
+    var maxS = maxStartFor(currentCar);
+    // rubber-band resistance beyond the ends
+    var projected = dragStartWin - dx / size;
+    var off = dx;
+    if (projected < 0) off = dragStartWin * size + (dx - dragStartWin * size) * 0.35;
+    else if (projected > maxS) off = -(maxS - dragStartWin) * size + (dx + (maxS - dragStartWin) * size) * 0.35;
+    if (isPhonePortrait()) triApply(dragStartWin - off / size);
+    else {
+      trackEl.style.setProperty('--win-start', String(dragStartWin));
+      trackEl.style.setProperty('--drag', off.toFixed(1) + 'px');
+    }
+    e.preventDefault();
+  });
+
+  function endDrag(e, cancelled) {
+    if (!dragging || (e && e.pointerId !== dragPointerId)) return;
+    dragging = false;
+    clusterTouch = false;
+    warmAllDials = false;   // heldStart / returning keep all dials warm until the cluster settles back
+    viewportEl.classList.remove('dragging');
+    var pos = e ? (verticalMode() ? e.clientY : e.clientX) : dragLastPos;
+    var dx = pos - dragOrigin;
+    var size = slotSize() || 1;
+    var maxS = maxStartFor(currentCar);
+    var target = dragStartWin;
+    if (!cancelled && dragMoved) {
+      var shift = -dx / size;
+      // flick: small distance but fast adds one step
+      if (Math.abs(shift) < 0.5 && Math.abs(dragVel) > 0.45 && Math.abs(dx) > 18) shift = dragVel < 0 ? 1 : -1;
+      target = Math.round(dragStartWin + shift);
+    }
+    target = Math.min(Math.max(0, target), maxS);
+    trackEl.classList.remove('no-anim');
+    if (isPhonePortrait()) triApply(target);
+    else {
+      trackEl.style.setProperty('--drag', '0px');
+      trackEl.style.setProperty('--win-start', String(target));
+    }
+    if (dragMoved && !cancelled) {
+      heldStart = target;
+      scheduleRecenter();
+    } else if (heldStart !== null) {
+      // released without moving: settle on the nearest peeked window and restart the glance
+      heldStart = Math.round(dragStartWin) < 0 ? 0 : Math.min(Math.round(dragStartWin), maxS);
+      target = heldStart;
+      if (isPhonePortrait()) triApply(target); else trackEl.style.setProperty('--win-start', String(target));
+      scheduleRecenter();
+    }
+    dragMoved = false;
+    renderHUD();
+  }
+  viewportEl.addEventListener('pointerup', function (e) { endDrag(e, false); });
+  viewportEl.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+  viewportEl.addEventListener('lostpointercapture', function (e) { endDrag(e, true); });
+  window.addEventListener('blur', function () { if (dragging) endDrag(null, true); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && dragging) endDrag(null, true); });
+
+  // Desktop wheel / trackpad
+  var wheelAccum = 0;
+  var wheelLockUntil = 0;
+  viewportEl.addEventListener('wheel', function (e) {
+    if (!currentCar) return;
+    e.preventDefault();
+    var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    var now = performance.now();
+    if (now < wheelLockUntil) return;
+    wheelAccum += d;
+    if (Math.abs(wheelAccum) < 40) return;
+    var dir = wheelAccum > 0 ? 1 : -1;
+    wheelAccum = 0;
+    wheelLockUntil = now + 260;
+    clearHoldTimer();
+    endReturn();
+    var maxS = maxStartFor(currentCar);
+    var next = Math.min(Math.max(0, Math.round(displayedStart()) + dir), maxS);
+    heldStart = next;
+    scheduleRecenter();
+    renderHUD();
+    if (mode === 'gps') startGpsLoop();
+  }, { passive: false });
+
+  var wakeLockPending = false;
+  var wakeLockGen = 0;
+  function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock && !wakeLockPending && mode === 'gps' && !document.hidden) {
+        wakeLockPending = true;
+        var gen = wakeLockGen;
+        navigator.wakeLock.request('screen').then(function (wl) {
+          wakeLockPending = false;
+          if (gen !== wakeLockGen || mode !== 'gps' || document.hidden) { try { wl.release(); } catch (e2) {} return; }
+          wakeLock = wl;
+          wl.addEventListener('release', function () { if (wakeLock === wl) wakeLock = null; });
+        }).catch(function () { wakeLockPending = false; });
+      }
+    } catch (e) { wakeLockPending = false; }
+  }
+  function releaseWakeLock() {
+    wakeLockGen++;
+    try { if (wakeLock) { var wl = wakeLock; wakeLock = null; wl.release(); } } catch (e) {}
+  }
+
+  // v9: iOS Safari / Home-Screen fallback — tiny muted looping inline H.264 clip (1.6 KB), only ever played in LIVE GPS after a user gesture
+  var AWAKE_VIDEO_SRC = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAANKbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAnV0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHtbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABmG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAVhzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MS4xOS4xMDEgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAUDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAABaoAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAKAAAEAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAKAAAAAQAAADxzdHN6AAAAAAAAAAAAAAAKAAACgwAAAAkAAAAKAAAACQAAAAkAAAAJAAAACQAAAAkAAAAJAAAACQAAABRzdGNvAAAAAAAAAAEAAAN6AAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS43LjEwMwAAAAhmcmVlAAAC3W1kYXQAAAJxBgX//23cRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0xMCBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAApliIQP8mKAAMPuAAAABUGaOB/qAAAABkGaVAf6gAAAAAVBmmA/1AAAAAVBmoA/1AAAAAVBmqA/1AAAAAVBmsA/1AAAAAVBmuA/1AAAAAVBmwA71AAAAAVBmyA31A==';
+  var awakeVideo = null;
+  var awakeVideoWanted = false;
+  function ensureAwakeVideo() {
+    if (awakeVideo) return awakeVideo;
+    var v = document.createElement('video');
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('muted', '');
+    v.setAttribute('loop', '');
+    v.setAttribute('disableRemotePlayback', '');
+    v.setAttribute('aria-hidden', 'true');
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true;
+    v.preload = 'auto';
+    v.tabIndex = -1;
+    v.id = 'awakeVideo';
+    v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0.001;pointer-events:none;left:-10px;top:-10px;';
+    v.src = AWAKE_VIDEO_SRC;
+    document.body.appendChild(v);
+    awakeVideo = v;
+    return v;
+  }
+  // gesture = true only when called from a user gesture handler
+  function playAwakeVideo(gesture) {
+    if (mode !== 'gps' || document.hidden) return;
+    if (!gesture && !awakeVideoWanted) return;   // never start before the first gesture in GPS mode
+    awakeVideoWanted = true;
+    var v = ensureAwakeVideo();
+    if (!v.paused) return;
+    try {
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+  }
+  function pauseAwakeVideo() {
+    if (awakeVideo && !awakeVideo.paused) { try { awakeVideo.pause(); } catch (e) {} }
+  }
+  function releaseKeepAwake() {
+    releaseWakeLock();
+    pauseAwakeVideo();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { releaseKeepAwake(); return; }
+    if (document.visibilityState === 'visible' && mode === 'gps') {
+      requestWakeLock();
+      playAwakeVideo(false);
+    }
+  });
+  // first tap / any gesture: a load-time wake lock request may have been silently rejected; retry inside the gesture
+  var keepAwakeGestureT = 0;
+  function onKeepAwakeGesture() {
+    if (mode !== 'gps' || document.hidden) return;
+    var now = performance.now();
+    if (!wakeLock || !awakeVideo || awakeVideo.paused) {
+      if (now - keepAwakeGestureT < 250 && wakeLock) return;
+      keepAwakeGestureT = now;
+      if (!wakeLock) requestWakeLock();
+      playAwakeVideo(true);
+    }
+  }
+  ['pointerdown', 'touchend', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, onKeepAwakeGesture, { passive: true, capture: true });
+  });
+  window.addEventListener('pagehide', function () { releaseKeepAwake(); });
+  window.addEventListener('pageshow', function () { if (mode === 'gps' && !document.hidden) requestWakeLock(); });
+
+  function haversineM(lat1, lon1, lat2, lon2) {
+    var R = 6371000;
+    var toRad = function (d) { return d * Math.PI / 180; };
+    var dLat = toRad(lat2 - lat1);
+    var dLon = toRad(lon2 - lon1);
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    a = Math.min(1, Math.max(0, a));
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+
+  // === DRIVE MODE: GPS permission decides Live GPS vs Simulation ===
+  function setMode(next) {
+    mode = next;
+    document.body.classList.toggle('is-sim', next === 'sim');
+    document.body.classList.toggle('is-gps', next === 'gps');
+    if (document.getElementById('modeSwitch')) syncModeSwitch();
+  }
+
+  // === LIVE GPS 60fps SMOOTHING: chase the ~1 Hz GPS target with frame-rate-independent easing ===
+  var gpsTargetMps = 0;
+  var gpsRaf = null;
+  var gpsLastT = 0;
+  var GPS_TAU = 0.22;                 // seconds
+  var gpsPendingRender = false;
+  var perfGpsFps = 0;
+  var lastGpsRenderT = -1e9;
+  var gpsRenderedOnce = false;
+  var clusterTouch = false;
+  function gpsInteracting() {
+    return clusterTouch || dragging || heldStart !== null || returning;
+  }
+  // DIGITAL redline pulse / halo breath on a rendered dial needs continuous frames
+  function visiblePulseActive() {
+    if (style !== 'digital' || !currentCar) return false;
+    for (var q = 0; q < dialRpmCache.length; q++) {
+      if (perfRendered.indexOf(q) !== -1 && dialRpmCache[q] >= currentCar.redline * 0.93) return true;
+    }
+    return false;
+  }
+  function gpsConverged() {
+    if (gpsTargetMps === 0 && speedMps < 0.08) return true;
+    return Math.abs(gpsTargetMps - speedMps) < 0.005;
+  }
+  function gpsFrame(t) {
+    if (mode !== 'gps') { gpsRaf = null; perfGpsFps = 0; return; }
+    var dt = gpsLastT ? Math.min(0.1, Math.max(0, (t - gpsLastT) / 1000)) : 0.016;
+    gpsLastT = t;
+    var diff = gpsTargetMps - speedMps;
+    var changed = false;
+    if (gpsTargetMps === 0 && speedMps < 0.08) {
+      if (speedMps !== 0) { speedMps = 0; changed = true; }
+    } else if (Math.abs(diff) >= 0.005) {
+      var alpha = 1 - Math.exp(-dt / GPS_TAU);
+      speedMps += diff * alpha;
+      if (Math.abs(gpsTargetMps - speedMps) < 0.005) speedMps = gpsTargetMps;
+      changed = true;
+    }
+    var interacting = gpsInteracting();
+    var pulse = visiblePulseActive();
+    // v9: converged + nothing animating + not touching -> sleep completely (0 fps) until next GPS fix / touch
+    if (!changed && !gpsPendingRender && gpsRenderedOnce && gpsConverged() && !interacting && !pulse && !anyLugReboundActive()) {
+      gpsRaf = null;
+      perfGpsFps = 0;
+      return;
+    }
+    // v10: normal LIVE GPS driving renders at ~30 fps; touching / dragging / recentering renders at full 60 fps
+    var full = interacting;
+    var due = full || (t - lastGpsRenderT >= 32);
+    if (due && (changed || interacting || pulse || !gpsRenderedOnce || anyLugReboundActive() || gpsPendingRender)) {
+      renderHUD();
+      lastGpsRenderT = t;
+      gpsRenderedOnce = true;
+      gpsPendingRender = false;
+    } else if (changed) {
+      gpsPendingRender = true;
+    }
+    perfGpsFps = full ? 60 : 30;
+    gpsRaf = requestAnimationFrame(gpsFrame);
+  }
+  function startGpsLoop() {
+    if (gpsRaf !== null || !ignitionStarted) return;
+    gpsLastT = 0;
+    gpsRaf = requestAnimationFrame(gpsFrame);
+  }
+  function stopGpsLoop() {
+    if (gpsRaf !== null) { cancelAnimationFrame(gpsRaf); gpsRaf = null; }
+  }
+  window.addEventListener('pagehide', function () { stopGpsLoop(); });
+  window.addEventListener('pageshow', function () { if (mode === 'gps') startGpsLoop(); });
+
+  function enterGpsLive() {
+    if (mode === 'gps') return;
+    setMode('gps');
+    stopSimLoop();
+    resetPedals();
+    resetMotionState();
+    speedMps = 0; gpsTargetMps = 0;
+    startGpsLoop();
+    engineAudio.silence();
+    requestWakeLock();
+    // v10: if the igniting tap happened before GPS became live, keep-awake video was not started yet
+    if (ignitionGestureSeen && ignitionStarted) playAwakeVideo(true); else playAwakeVideo(false);
+  }
+
+  function enterSim() {
+    if (mode === 'sim') return;
+    if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+    stopGpsLoop();
+    gpsTargetMps = 0;
+    releaseKeepAwake();
+    setMode('sim');
+    resetPedals();
+    resetMotionState();
+    simSpeed = 0; simGear = 0; shiftState = null; speedMps = 0;
+    startSimLoop();
+    renderHUD();
+  }
+
+  // manual mode choice from the Car Setup modal (persisted); null = automatic (LIVE GPS, fallback to SIM)
+  var LS_MODE = 'revmatch_drive_mode';
+  var gpsFallbackTimer = null;
+  var manualMode = null;
+  var gpsPendingFromSim = false;   // tapped LIVE GPS while in SIM: keep SIM layout steady until geolocation answers (no hide/show jolt)
+  var gpsGraceTimer = null;
+  function commitGpsFromSim() {
+    clearTimeout(gpsGraceTimer); gpsGraceTimer = null;
+    if (!gpsPendingFromSim) return;
+    gpsPendingFromSim = false;
+    if (manualMode !== 'gps') return;
+    if (mode === 'sim') { stopSimLoop(); simSpeed = 0; simGear = 0; shiftState = null; }
+    speedMps = 0; gpsTargetMps = 0;
+    enterGpsLive();
+    renderHUD();
+  }
+  try { var savedMode = localStorage.getItem(LS_MODE); if (savedMode === 'sim' || savedMode === 'gps') manualMode = savedMode; } catch (e) {}
+
+  function syncModeSwitch() {
+    // not SIM => LIVE GPS active; covers mode === 'gps' and (mode === 'pending' && manualMode === 'gps'),
+    // and keeps the first-visit auto-detect (pending, no choice yet) showing LIVE GPS as before
+    var want = (mode === 'sim' && !gpsPendingFromSim) ? 'sim' : 'gps';
+    document.querySelectorAll('#modeSwitch .mode-btn').forEach(function (b) {
+      var on = b.dataset.mode === want;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  var HINT_BLOCKED = 'Location blocked by browser — allow in Safari Settings';
+  var HINT_WAITING = 'Waiting for GPS signal…';
+  function setModeHint(show, text) {
+    var h = document.getElementById('modeHint');
+    if (!h) return;
+    if (show) h.textContent = text || HINT_BLOCKED;
+    h.hidden = !show;
+  }
+
+  function chooseMode(next) {
+    manualMode = next;
+    try { localStorage.setItem(LS_MODE, next); } catch (e) {}
+    clearTimeout(gpsGraceTimer); gpsGraceTimer = null;
+    gpsPendingFromSim = false;
+    if (next === 'sim') {
+      setModeHint(false);
+      clearTimeout(gpsFallbackTimer);
+      if (mode !== 'sim') enterSim();
+      else if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+    } else if (!('geolocation' in navigator)) {
+      setModeHint(true, HINT_BLOCKED);
+      enterSim();
+    } else if (mode === 'sim') {
+      // Stay visually in SIM (pedals + hint untouched) until the browser proves location is not denied.
+      // Commit to LIVE GPS on: first fix, err 2/3 (not denied), or 220 ms with no instant PERMISSION_DENIED.
+      gpsPendingFromSim = true;
+      if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+      initDriveMode();
+      if (gpsPendingFromSim) gpsGraceTimer = setTimeout(function () {
+        gpsGraceTimer = null;
+        if (!gpsPendingFromSim) return;
+        setModeHint(false);
+        commitGpsFromSim();
+      }, 220);
+    } else {
+      setModeHint(false);   // drop any stale "Location blocked" / "Waiting" hint
+      if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+      speedMps = 0; gpsTargetMps = 0;
+      // explicit LIVE GPS: switch to the LIVE GPS UI right away (SIM pedals hidden, speed 0) and wait for a fix
+      enterGpsLive();
+      renderHUD();
+      initDriveMode();
+    }
+    syncModeSwitch();
+  }
+  document.querySelectorAll('#modeSwitch .mode-btn').forEach(function (b) {
+    b.addEventListener('click', function () { chooseMode(b.dataset.mode); });
+  });
+
+  function initDriveMode() {
+    if (!('geolocation' in navigator) && manualMode === 'gps') setModeHint(true);
+    if (forceSim || manualMode === 'sim' || !('geolocation' in navigator)) { setMode('pending'); enterSim(); syncModeSwitch(); return; }
+    if (manualMode === 'gps') {
+      // explicit LIVE GPS (tapped, or restored from a previous choice): stay in LIVE GPS while the receiver warms up
+      // (deferred tap from SIM keeps the SIM layout until geolocation answers)
+      if (mode !== 'gps' && !gpsPendingFromSim) { speedMps = 0; gpsTargetMps = 0; enterGpsLive(); }
+    } else {
+      setMode('pending');
+      speedMps = 0;
+    }
+    renderHUD();
+    clearTimeout(gpsFallbackTimer);
+    // auto-detect only: no fix within 20 s -> simulation. An explicit LIVE GPS choice never times out into SIM.
+    gpsFallbackTimer = setTimeout(function () { if (mode === 'pending' && manualMode !== 'sim' && manualMode !== 'gps') enterSim(); }, 20000);
+    try {
+      gpsWatchId = navigator.geolocation.watchPosition(
+        function (pos) {
+          clearTimeout(gpsFallbackTimer);
+          if (manualMode === 'sim') return;
+          if (mode === 'sim' && manualMode !== 'gps') return;
+          if (gpsPendingFromSim) commitGpsFromSim();
+          setModeHint(false);
+          enterGpsLive();
+          var c = pos.coords;
+          var v = (typeof c.speed === 'number' && !isNaN(c.speed) && c.speed >= 0) ? c.speed : null;
+          if (v === null && lastFix) {
+            var dt = (pos.timestamp - lastFix.ts) / 1000;
+            if (dt > 0.3 && dt < 10) {
+              var hv = haversineM(lastFix.lat, lastFix.lon, c.latitude, c.longitude) / dt;
+              if (isFinite(hv) && hv >= 0 && hv < 140) v = hv;
+            }
+          }
+          lastFix = { lat: c.latitude, lon: c.longitude, ts: pos.timestamp };
+          gpsTargetMps = (v !== null && isFinite(v) && v > 0.4 && v < 140) ? v : 0;
+          startGpsLoop();
+        },
+        function (err) {
+          // 1 = PERMISSION_DENIED -> simulation (+ "Location blocked" hint).
+          // 2 = POSITION_UNAVAILABLE / 3 = TIMEOUT: normal while the receiver warms up (common indoors on iPad).
+          //   explicit LIVE GPS (manualMode === 'gps'): stay in LIVE GPS, keep the watch running, show a gentle
+          //   "Waiting for GPS signal…" hint until a fix arrives.
+          //   auto-detect: fall back to simulation only while still waiting for the first fix;
+          //   once live GPS is running, transient signal loss must not kick the driver into simulation.
+          if (manualMode === 'sim') return;
+          if (err.code === 1) {
+            clearTimeout(gpsFallbackTimer);
+            if (gpsPendingFromSim) {
+              // denied while still showing SIM: no layout change at all, just (re)write the hint in place
+              clearTimeout(gpsGraceTimer); gpsGraceTimer = null;
+              gpsPendingFromSim = false;
+              if (gpsWatchId !== null) { try { navigator.geolocation.clearWatch(gpsWatchId); } catch (e) {} gpsWatchId = null; }
+              setModeHint(true, HINT_BLOCKED);
+              syncModeSwitch();
+              return;
+            }
+            setModeHint(true, HINT_BLOCKED);
+            enterSim();
+            return;
+          }
+          if (manualMode === 'gps') {
+            if (gpsPendingFromSim) commitGpsFromSim();
+            if (mode !== 'gps') enterGpsLive();
+            setModeHint(true, HINT_WAITING);
+            return;   // keep watchPosition alive
+          }
+          if (mode === 'pending') {
+            clearTimeout(gpsFallbackTimer);
+            enterSim();
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }
+      );
+    } catch (e) {
+      clearTimeout(gpsFallbackTimer);
+      if (manualMode !== 'gps') enterSim();
+    }
+  }
+
+  // === SIMULATION: PEDALS, PHYSICS, SHIFT PAUSE, ENGINE SYNTH ===
+  var SIM_VMAX = 350 / 3.6;          // m/s
+  var PEDAL_TRAVEL_PX = 100;         // upward slide for 0 -> 100%
+  var UPSHIFT_AT = 0.95;             // fraction of redline
+  var DOWNSHIFT_AT = 0.30;            // coasting downshift threshold, fraction of redline (~2220 rpm default), clamped 1900..2200
+  var DOWNSHIFT_BRAKE_AT = 0.35;      // braking downshift threshold, fraction of redline (~2590 rpm default), clamped 2400..2800
+  var SHIFT_PAUSE_MS = 240;
+  var BLIP_MS = 160;
+  var IDLE_RPM = 800;               // fallback; the car setup's Idle RPM is used when available
+
+  var simSpeed = 0;                  // m/s
+  var simGear = 0;                   // index 0..N-1
+  var throttleDepth = 0;             // 0..1
+  var brakeDepth = 0;                // 0..1
+  var shiftState = null;             // { until, to }
+  var blipUntil = 0;
+  var lastThrDepth = 0;
+  var burbleUntil = 0;
+  var simRaf = null;
+  var simLastT = 0;
+  var lastDownshiftAt = 0;
+
+  var throttlePedal = document.getElementById('throttlePedal');
+  var brakePedal = document.getElementById('brakePedal');
+  var throttleForceEl = document.getElementById('throttleForce');
+  var throttleFillEl = document.getElementById('throttleFill');
+  var brakeFillEl = document.getElementById('brakeFill');
+  var simGearTagEl = document.getElementById('simGearTag');
+  var muteBtn = document.getElementById('muteBtn');
+
+  function updatePedalUI() {
+    var t = (throttleDepth * 100).toFixed(1) + '%';
+    var b = (brakeDepth * 100).toFixed(1) + '%';
+    throttleForceEl.style.width = t;
+    throttleFillEl.style.height = t;
+    brakeFillEl.style.height = b;
+    brakePedal.style.setProperty('--brk', brakeDepth.toFixed(3));
+    throttlePedal.setAttribute('aria-valuenow', String(Math.round(throttleDepth * 100)));
+    brakePedal.setAttribute('aria-valuenow', String(Math.round(brakeDepth * 100)));
+    throttlePedal.classList.toggle('active', throttleDepth > 0);
+    brakePedal.classList.toggle('active', brakeDepth > 0);
+  }
+
+  function bindPedal(el, setDepth) {
+    var pid = null, startY = 0;
+    function forceReset() {
+      var old = pid;
+      pid = null;
+      if (old !== null) { try { el.releasePointerCapture(old); } catch (err) {} }
+      setDepth(0);
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (!engineAudio.isMuted()) engineAudio.resumeOnly();   // v8: press never rebuilds; touchend / click does the atomic swap
+      // Never lock out a new touch if a previous pointerup/cancel was dropped (e.g. iOS screen-edge swipe)
+      if (pid !== null && pid !== e.pointerId) { try { el.releasePointerCapture(pid); } catch (err) {} }
+      pid = e.pointerId;
+      startY = e.clientY;
+      try { el.setPointerCapture(pid); } catch (err) {}
+      setDepth(0);
+    });
+    el.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      var d = (startY - e.clientY) / PEDAL_TRAVEL_PX;
+      setDepth(Math.max(0, Math.min(1, d)));
+    });
+    function release(e) {
+      if (pid === null || (e && e.pointerId !== pid)) return;
+      forceReset();
+    }
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', release);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    return forceReset;
+  }
+  var resetThrottlePedal = bindPedal(throttlePedal, function (d) { throttleDepth = d; updatePedalUI(); });
+  // iOS Safari: stop double-tap-to-zoom on repeated brake taps (pointer events still fire after touchstart preventDefault)
+  [brakePedal, throttlePedal].forEach(function (el) {
+    el.addEventListener('touchstart', function () { if (!engineAudio.isMuted()) engineAudio.resumeOnly(); }, { passive: true });   // v8: passive, no preventDefault; never rebuild on touchstart
+    // touchend is NOT cancelled, so lifting the finger stays a clean iOS user-activation gesture
+    el.addEventListener('dblclick', function (e) { e.preventDefault(); });
+    el.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  });
+  // brake: press & hold ramps 15% -> 100% over ~950ms (smoothstep); release drops to 0 immediately
+  var BRAKE_BITE = 0.15, BRAKE_RAMP_MS = 950;
+  var brakeHeldSince = null;
+  function brakeForceFor(heldMs) {
+    var t = Math.max(0, Math.min(1, heldMs / BRAKE_RAMP_MS));
+    var e = t * t * (3 - 2 * t);
+    return BRAKE_BITE + (1 - BRAKE_BITE) * e;
+  }
+  function updateBrakeHold(now) {
+    if (brakeHeldSince === null) return;
+    brakeDepth = brakeForceFor(now - brakeHeldSince);
+    updatePedalUI();
+  }
+  var resetBrakePedal = (function bindBrakeHold(el) {
+    var pid = null;
+    function forceReset() {
+      var old = pid;
+      pid = null;
+      if (old !== null) { try { el.releasePointerCapture(old); } catch (err) {} }
+      brakeHeldSince = null;
+      brakeDepth = 0;
+      updatePedalUI();
+    }
+    function release(e) {
+      if (pid === null || (e && e.pointerId !== pid)) return;
+      forceReset();
+    }
+    el.addEventListener('pointerdown', function (e) {
+      if (!engineAudio.isMuted()) engineAudio.resumeOnly();   // v8: press never rebuilds; touchend / click does the atomic swap
+      // Never lock out a new touch if a previous pointerup/cancel was dropped
+      if (pid !== null && pid !== e.pointerId) { try { el.releasePointerCapture(pid); } catch (err) {} }
+      pid = e.pointerId;
+      try { el.setPointerCapture(pid); } catch (err) {}
+      brakeHeldSince = performance.now();
+      brakeDepth = BRAKE_BITE;
+      updatePedalUI();
+    });
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('lostpointercapture', release);
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    return forceReset;
+  })(brakePedal);
+  function resetPedals() {
+    resetThrottlePedal();
+    resetBrakePedal();
+  }
+  window.addEventListener('blur', resetPedals);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) resetPedals(); });
+  // Safety net for iOS screen-edge swipes where pointerup/pointercancel is dropped: if no fingers remain on screen, clear any stuck pedal
+  function resetIfNoTouches(e) { if (e.touches && e.touches.length === 0) resetPedals(); }
+  window.addEventListener('touchend', resetIfNoTouches, true);
+  window.addEventListener('touchcancel', resetIfNoTouches, true);
+
+  function simRpm() {
+    if (!currentCar) return IDLE_RPM;
+    var idle = idleOf(currentCar) || IDLE_RPM;
+    var circM = tireCircumferenceM(effectiveTire(currentCar));
+    var gIdx = Math.max(0, Math.min(simGear, currentCar.gears.length - 1));
+    var r = calcRpm(simSpeed, currentCar.gears[gIdx], currentCar.finalDrive, circM);
+    var base = Math.max(idle, r);
+    if (launchActive && simGear === 0) return Math.max(launchRpm, base);
+    return base;
+  }
+
+  function simStep(dt, now) {
+    if (!currentCar) return;
+    var car = currentCar;
+    var n = car.gears.length;
+    if (simGear >= n) simGear = n - 1;
+    var circM = tireCircumferenceM(effectiveTire(car));
+    var rpm = calcRpm(simSpeed, car.gears[simGear], car.finalDrive, circM);
+
+    // finish shift pause
+    if (shiftState && now >= shiftState.until) {
+      simGear = Math.max(0, Math.min(shiftState.to, n - 1));
+      shiftState = null;
+      rpm = calcRpm(simSpeed, car.gears[simGear], car.finalDrive, circM);
+    }
+
+    var ratioScale = car.gears[simGear] / car.gears[0];
+    var drag = 0.08 + 0.00016 * simSpeed * simSpeed + 0.005 * simSpeed;
+    var accel = 0;
+    var shifting = !!shiftState;
+    if (!shifting && throttleDepth > 0 && brakeDepth === 0) {
+      var headroom = Math.max(0, 1 - Math.pow(simSpeed / SIM_VMAX, 6));
+      var rpmFrac = rpm / car.redline;
+      var torque = rpmFrac < 0.25 ? 0.72 + rpmFrac : (rpmFrac > 0.9 ? 1 - (rpmFrac - 0.9) * 1.5 : 1);
+      accel = throttleDepth * 9.0 * Math.pow(ratioScale, 0.6) * torque * headroom;
+      // rev limiter in top gear: cut drive only at the end of the red zone (Dial Max RPM)
+      if (simGear === n - 1 && rpm >= getDialMax(car)) accel = 0;
+      // aerodynamic drag would otherwise settle top gear just short of Dial Max: keep a small pull until the end of the red zone
+      else if (simGear === n - 1 && throttleDepth > 0.5) accel = Math.max(accel, drag + 0.3 * throttleDepth);
+    }
+    accel -= drag * (simSpeed > 0.05 ? 1 : 0);
+    // off-throttle engine braking: closed-throttle drag through the drivetrain, much stronger in lower gears
+    // (high gear ratio) and rising with RPM; fades out as the throttle opens. Gentler than the BRK pedal.
+    if (!shifting && throttleDepth < 1 && brakeDepth === 0 && simSpeed > 0.3) {
+      var lift = 1 - throttleDepth;
+      var rpmEB = Math.max(0, Math.min(1.15, rpm / Math.max(1, car.redline)));
+      var eb = lift * lift * (0.30 + 0.95 * ratioScale) * (0.45 + 0.55 * rpmEB);
+      accel -= eb;
+    }
+    if (brakeDepth > 0) accel -= brakeDepth * 9.0;
+    if (shifting) accel -= 0.15;
+
+    simSpeed += accel * dt;
+    if (simSpeed < 0) simSpeed = 0;
+    if (simSpeed > SIM_VMAX) simSpeed = SIM_VMAX;
+    // top gear can pull to Dial Max RPM, never beyond it
+    if (simGear === n - 1 && !shiftState) {
+      var vDialMax = getDialMax(car) * circM / (60 * car.gears[n - 1] * car.finalDrive);
+      if (simSpeed > vDialMax) simSpeed = vDialMax;
+    }
+    if (simSpeed === 0 && brakeDepth > 0) simGear = 0;
+
+    rpm = calcRpm(simSpeed, car.gears[simGear], car.finalDrive, circM);
+
+    // upshift with clutch-in pause
+    if (!shiftState && simGear < n - 1 && throttleDepth > 0.02 && rpm >= car.redline * UPSHIFT_AT) {
+      shiftState = { until: now + SHIFT_PAUSE_MS, to: simGear + 1 };
+      engineAudio.shiftDip();
+    }
+    // downshift with rev-match blip
+    // downshift one gear at a time: higher threshold while braking, lower while coasting; never into a gear that would over-rev
+    var brakingNow = brakeDepth > 0;
+    var downThr = brakingNow
+      ? Math.max(2400, Math.min(2800, car.redline * DOWNSHIFT_BRAKE_AT))
+      : Math.max(1900, Math.min(2200, car.redline * DOWNSHIFT_AT));
+    downThr = Math.min(downThr, car.redline * 0.6);
+    if (!shiftState && simGear > 0 && rpm < downThr && (brakingNow || throttleDepth < 0.05) && now - lastDownshiftAt > 350
+        && calcRpm(simSpeed, car.gears[simGear - 1], car.finalDrive, circM) < car.redline * 0.97) {
+      simGear -= 1;
+      lastDownshiftAt = now;
+      blipUntil = now + BLIP_MS;
+      engineAudio.blip();
+      engineAudio.shiftClack();
+    }
+    // lift-off burble
+    if (lastThrDepth > 0.5 && throttleDepth < 0.05 && rpm > car.redline * 0.55) {
+      burbleUntil = now + 420;
+      engineAudio.burble();
+    }
+    lastThrDepth = throttleDepth;
+
+    speedMps = simSpeed;
+    var tag = (ORDINALS[simGear] || (simGear + 1)) + (shiftState ? ' ⇢' : '');
+    if (simGearTagEl.textContent !== tag) simGearTagEl.textContent = tag;
+    var audioRpm = simRpm();
+    var audioThr = throttleDepth;
+    var audioIgniting = false;
+    if (!ignitionStarted) {
+      audioRpm = 0;
+    } else if (ignitionAnimStart) {
+      audioIgniting = true;
+      audioRpm = ignitionDisplayRpm(audioRpm, now);
+      var ignElapsed = now - ignitionAnimStart;
+      var ignFrac = 0;
+      if (ignElapsed < IGN_RISE_MS + IGN_HOLD_MS) {
+        var riseP = Math.max(0, Math.min(1, ignElapsed / IGN_RISE_MS));
+        ignFrac = 0.55 + 0.45 * Math.pow(riseP, 0.8);
+      } else {
+        var setQ = Math.max(0, Math.min(1, (ignElapsed - IGN_RISE_MS - IGN_HOLD_MS) / IGN_SETTLE_MS));
+        ignFrac = Math.exp(-3.6 * setQ);
+      }
+      audioThr = Math.max(audioThr, 0.52 * ignFrac);
+    }
+    engineAudio.update(audioRpm, audioThr, !!shiftState, now < blipUntil, now < burbleUntil, brakeDepth, audioIgniting);
+    renderHUD();
+  }
+
+  function simFrame(t) {
+    if (mode !== 'sim') { simRaf = null; return; }
+    var dt = simLastT ? Math.min(0.05, Math.max(0, (t - simLastT) / 1000)) : 0.016;
+    simLastT = t;
+    updateBrakeHold(performance.now());
+    simStep(dt, performance.now());
+    simRaf = requestAnimationFrame(simFrame);
+  }
+  function startSimLoop() {
+    if (simRaf !== null) return;
+    simLastT = 0;
+    simRaf = requestAnimationFrame(simFrame);
+  }
+  function stopSimLoop() {
+    if (simRaf !== null) cancelAnimationFrame(simRaf);
+    simRaf = null;
+  }
+
+  // ---- Web Audio engine synth (offline, no samples) ----
+  var LS_MUTE = 'revmatch_engine_muted';
+  var engineAudio = (function () {
+    var ctx = null, master = null, lp = null, bp = null, shaper = null, fxBus = null;
+    var oscs = [], noiseGain = null, started = false;
+    var intakeFilter = null, turboOsc = null, turboBp = null, turboGain = null;
+    var noiseBuf = null, clackBuf = null;
+    var muted = true;                  // engine sound always starts OFF on every page load
+    var dipUntil = 0;
+    var pendingIgnitionAt = 0;
+    var igniteSoundCount = 0;
+    var lastAudioRpm = 0;
+    var peakIgniteRpm = 0;
+    // iOS/iPadOS WebKit: after backgrounding / interruption the AudioContext can come back 'interrupted',
+    // 'suspended', or 'running' yet silent. audioStale remembers that, so the next user gesture rebuilds it.
+    var audioStale = false, gestureSeen = false;
+    var ctxBuildCount = 0, srFlip = false;   // v6: alternate sampleRate on rebuilds
+    var builtAt = 0;                   // performance.now() when buildGraph() last created ctx
+    function markStale() { if (ctx) audioStale = true; }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) markStale(); });
+    window.addEventListener('pagehide', markStale);
+    // iOS hardware audio-route reclaim: Apple Keyboard dictation can sever Safari's AVAudioSession output
+    // route while the AudioContext still says 'running' and currentTime keeps ticking. A tiny silent
+    // <audio> played inside a user gesture forces CoreAudio to give the playback route back.
+    var silentAudio = null;
+    try {
+      silentAudio = new Audio('data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==');
+      silentAudio.playsInline = true; silentAudio.setAttribute('playsinline', '');
+      silentAudio.preload = 'auto'; silentAudio.muted = false; silentAudio.volume = 0.01; silentAudio.loop = false;
+    } catch (e) { silentAudio = null; }
+    function playSilentNudge() {
+      if (!silentAudio) return;
+      try { silentAudio.currentTime = 0; } catch (e) {}
+      try { var pr = silentAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    }
+    // v6 (WebKit #323104): an ambient -> playback cycle written back-to-back is collapsed by WebKit's
+    // WebProcess into a no-op, so 'playback' is restored asynchronously ~40 ms later.
+    var audioSessionTimer = null;
+    function cycleAudioSessionAsync() {
+      if (!navigator.audioSession) return;
+      if (audioSessionTimer !== null) { clearTimeout(audioSessionTimer); audioSessionTimer = null; }
+      try { navigator.audioSession.type = 'ambient'; } catch (e) {}
+      audioSessionTimer = setTimeout(function () {
+        audioSessionTimer = null;
+        try { navigator.audioSession.type = 'playback'; } catch (e) {}
+        playSilentNudge();   // nudge again once 'playback' is back
+      }, 40);
+    }
+    function reclaimIosAudioRoute() {
+      cycleAudioSessionAsync();
+      playSilentNudge();
+    }
+    // Snapshot / restore of every engine-graph reference, so a rebuild can build a candidate graph
+    // without touching the active one until the candidate is confirmed running (atomic swap).
+    var GRAPH_KEYS = ['ctx', 'master', 'lp', 'bp', 'shaper', 'fxBus', 'oscs', 'noiseGain', 'started', 'intakeFilter', 'turboOsc', 'turboBp', 'turboGain', 'noiseBuf', 'clackBuf'];
+    function snapshotGraph() {
+      return { ctx: ctx, master: master, lp: lp, bp: bp, shaper: shaper, fxBus: fxBus, oscs: oscs, noiseGain: noiseGain, started: started,
+               intakeFilter: intakeFilter, turboOsc: turboOsc, turboBp: turboBp, turboGain: turboGain, noiseBuf: noiseBuf, clackBuf: clackBuf };
+    }
+    function restoreGraph(g) {
+      ctx = g.ctx; master = g.master; lp = g.lp; bp = g.bp; shaper = g.shaper; fxBus = g.fxBus; oscs = g.oscs; noiseGain = g.noiseGain; started = g.started;
+      intakeFilter = g.intakeFilter; turboOsc = g.turboOsc; turboBp = g.turboBp; turboGain = g.turboGain; noiseBuf = g.noiseBuf; clackBuf = g.clackBuf;
+    }
+    function closeCtx(c) { if (!c) return; try { c.onstatechange = null; } catch (e) {} try { var p = c.close(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    var rebuilding = false, lastSwapSuccessAt = -1e9;
+    // Atomic swap-on-running rebuild. Must be called inside a user gesture (touchend / mouseup / click).
+    // force = true (Mute OFF -> ON): manual reset, ignores cooldown and audioStale.
+    function rebuildAudioSafely(force) {
+      if (mode !== 'sim') return;
+      if (!force && muted) return;
+      if (rebuilding) return;
+      if (!force && performance.now() - lastSwapSuccessAt < 400) return;   // touchend + click of one tap
+      rebuilding = true;
+      var old = snapshotGraph();
+      var cand = null, candGraph = null, settled = false;
+      try {
+        reclaimIosAudioRoute();
+        // fresh buffers for the candidate; build into globals, then hand the globals back to the old graph
+        ctx = null; noiseBuf = null; clackBuf = null; oscs = [];
+        buildGraph();
+        cand = ctx;
+        candGraph = snapshotGraph();
+      } catch (e) { cand = null; }
+      restoreGraph(old);
+      if (!cand) { rebuilding = false; audioStale = true; return; }
+      if (candGraph.master) { try { candGraph.master.gain.value = 0; } catch (e) {} }   // silent until swap
+      try { if (cand.state !== 'running' && cand.state !== 'closed') { var rp = cand.resume(); if (rp && rp.catch) rp.catch(function () {}); } } catch (e) {}   // v6: also 'interrupted'
+      function settle() {
+        if (settled) return;
+        settled = true;
+        rebuilding = false;
+        if (cand.state === 'running' && candGraph.started) {
+          if (ctx !== old.ctx) { closeCtx(cand); return; }   // active graph changed meanwhile: drop candidate
+          restoreGraph(candGraph);
+          builtAt = performance.now();
+          lastSwapSuccessAt = builtAt;
+          audioStale = false;
+          var doIgnite = !muted && mode === 'sim' && pendingIgnitionAt && (performance.now() - pendingIgnitionAt < 800);
+          try {
+            var now = ctx.currentTime;
+            master.gain.cancelScheduledValues(now);
+            master.gain.setValueAtTime(0, now);
+            if (!doIgnite) {
+              master.gain.linearRampToValueAtTime(muted || mode !== 'sim' ? 0 : 0.08, now + 0.12);
+            }
+          } catch (e) {}
+          playSilentUnlock();
+          if (doIgnite) {
+            pendingIgnitionAt = 0;
+            triggerIgnitionSound();
+          }
+          if (old.ctx && old.ctx !== cand) closeCtx(old.ctx);
+        } else {
+          // iOS rejected this gesture: discard the candidate, keep the old context completely untouched
+          closeCtx(cand);
+          audioStale = true;
+        }
+      }
+      if (cand.state === 'running') { settle(); return; }
+      try {
+        var pr2 = cand.resume();
+        if (pr2 && pr2.then) pr2.then(function () { if (cand.state === 'running') settle(); }).catch(function () {});
+      } catch (e) {}
+      var polls = 0;
+      (function poll() {
+        if (settled) return;
+        if (cand.state === 'running') { settle(); return; }
+        if (++polls >= 8) { settle(); return; }
+        setTimeout(poll, 50);
+      })();
+      setTimeout(settle, 400);
+    }
+    function makeShaper() {
+      var c = new Float32Array(2048);
+      for (var i = 0; i < 2048; i++) { var x = i / 1023.5 - 1; c[i] = Math.tanh(x * 2.6) / Math.tanh(2.6) * 0.9; }
+      var w = ctx.createWaveShaper(); w.curve = c; w.oversample = '4x'; return w;
+    }
+    function noise() {
+      if (!noiseBuf) {
+        var len = ctx.sampleRate * 2; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      var src = ctx.createBufferSource(); src.buffer = noiseBuf; return src;
+    }
+    function buildGraph() {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          // v6 (WebKit #335814): rebuilding at the same default sample rate lets Safari reuse a dead
+          // output pipeline; alternating 44100 / 48000 on rebuilds forces a fresh one.
+          ctx = null;
+          if (ctxBuildCount > 0) {
+            srFlip = !srFlip;
+            try { ctx = new AC({ sampleRate: srFlip ? 44100 : 48000 }); } catch (e) { ctx = null; }
+          }
+          if (!ctx) ctx = new AC();
+          ctxBuildCount++;
+          var c0 = ctx;
+          c0.onstatechange = function () {
+            if (c0 !== ctx) return;
+            if (c0.state === 'interrupted' || c0.state === 'closed') markStale();
+          };
+          master = ctx.createGain(); master.gain.value = 0;
+          // resonant low-pass -> subtle body peak -> soft-clip saturator (chesty growl + exhaust rasp)
+          lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 2.2;
+          bp = ctx.createBiquadFilter(); bp.type = 'peaking'; bp.frequency.value = 150; bp.Q.value = 1.1; bp.gain.value = 5;
+          shaper = makeShaper();
+          lp.connect(bp); bp.connect(shaper); shaper.connect(master); master.connect(ctx.destination);
+          // transient FX bus follows master (so mute / hide fades also cover clunks, BOV, crackle) but skips the saturator
+          fxBus = ctx.createGain(); fxBus.gain.value = 1; fxBus.connect(master);
+          // combustion core: warm sub fundamental + slightly detuned dual saws (1x, 2x) + 1.5x growl
+          var spec = [
+            ['sine', 1.0, 0.42, 0], ['triangle', 0.5, 0.16, 0],
+            ['sawtooth', 1.0, 0.26, -7], ['sawtooth', 1.0, 0.22, 8],
+            ['sawtooth', 2.0, 0.12, 5], ['square', 1.5, 0.07, -4]
+          ];
+          spec.forEach(function (s) {
+            var o = ctx.createOscillator(); o.type = s[0]; o.frequency.value = 28 * s[1]; o.detune.value = s[3];
+            var g = ctx.createGain(); g.gain.value = s[2];
+            o.connect(g); g.connect(lp); o.start();
+            oscs.push({ o: o, g: g, mult: s[1], base: s[2], type: s[0] });
+          });
+          // intake / exhaust rasp
+          var n = noise(); n.loop = true;
+          var nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = 0.8;
+          noiseGain = ctx.createGain(); noiseGain.gain.value = 0.0;
+          n.connect(nf); nf.connect(noiseGain); noiseGain.connect(shaper); n.start();
+          intakeFilter = nf;
+          // turbocharger spool whine: high-Q band-passed triangle, pitch & level follow boost
+          turboOsc = ctx.createOscillator(); turboOsc.type = 'triangle'; turboOsc.frequency.value = 1800;
+          turboBp = ctx.createBiquadFilter(); turboBp.type = 'bandpass'; turboBp.frequency.value = 1800; turboBp.Q.value = 9;
+          turboGain = ctx.createGain(); turboGain.gain.value = 0;
+          turboOsc.connect(turboBp); turboBp.connect(turboGain); turboGain.connect(master); turboOsc.start();
+          started = true;
+    }
+    function unlock() {
+      if (mode !== 'sim') return;
+      // iOS 16.4+: play through the hardware silent switch
+      if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+      try {
+        if (!ctx) buildGraph();
+        if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(function () {});   // v6: also 'interrupted'
+      } catch (e) {}
+    }
+    function teardownGraph() {
+      var old = ctx;
+      ctx = null; started = false;
+      master = lp = bp = shaper = fxBus = null;
+      oscs = []; noiseGain = null; intakeFilter = null; turboOsc = null; turboBp = null; turboGain = null;
+      noiseBuf = null; clackBuf = null;
+      if (old) { try { old.onstatechange = null; } catch (e) {} try { old.close(); } catch (e) {} }
+    }
+    // Revive engine audio. fromGesture = true only inside a real user gesture (touch / pointer / click),
+    // where iOS allows a freshly created AudioContext to start.
+    // iOS: force WebKit to re-claim the hardware audio session (e.g. after iOS voice dictation took it)
+    function reclaimAudioSession() {
+      cycleAudioSessionAsync();   // v6: async ambient -> playback (WebKit #323104)
+    }
+    function resumeCtx(c, clearStaleWhenRunning) {
+      if (!c || c.state === 'running' || c.state === 'closed') return;
+      try {
+        var pr = c.resume();
+        if (pr && pr.then) pr.then(function () {
+          if (clearStaleWhenRunning && c === ctx && c.state === 'running') audioStale = false;
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    // Revive engine audio. fromGesture = true only inside a real user gesture (touch / pointer / click),
+    // where iOS allows a freshly created AudioContext to start.
+    // Non-destructive: only nudge a suspended context; never closes/rebuilds, never clears audioStale.
+    function resumeOnly() {
+      if (muted || mode !== 'sim') return;
+      try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx, false); } catch (e) {}   // v6: also 'interrupted'
+    }
+    // Called from touchend / mouseup / click (reliable iOS activation). After returning from another app
+    // (or dictation) audioStale is set, and the next such gesture atomically swaps in a fresh engine.
+    function gestureRevive(e) {
+      if (muted || mode !== 'sim') return;
+      // the Mute button handles its own OFF -> ON reset on click
+      if (e && e.target && e.target.closest && e.target.closest('#muteBtn')) return;
+      if (!ctx || audioStale || ctx.state !== 'running') rebuildAudioSafely(false);
+    }
+    function ensureRunning(fromGesture) {
+      if (muted || mode !== 'sim') return;
+      if (fromGesture) gestureSeen = true;
+      try {
+        if (!fromGesture) {
+          // returning to the page outside a gesture: try to resume, never rebuild, keep audioStale
+          // unless the context is verified running (onReturn double-checks that currentTime advances)
+          if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx, false);
+          if (ctx && ctx.state !== 'running') audioStale = true;
+          return;
+        }
+        // iOS 16.4+: play through the hardware silent switch
+        if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+        if (!ctx) {
+          reclaimAudioSession();
+          buildGraph();
+          builtAt = performance.now();
+          playSilentUnlock();
+        } else {
+          var st = ctx.state;
+          var needsRebuild = audioStale || st === 'interrupted' || st === 'closed';
+          // don't destroy a context that was freshly built < 600 ms ago (e.g. touchstart -> touchend of one tap)
+          if (needsRebuild && performance.now() - builtAt > 600) {
+            reclaimAudioSession();
+            teardownGraph();
+            buildGraph();
+            builtAt = performance.now();
+            playSilentUnlock();
+          }
+        }
+        if (ctx && ctx.state !== 'running') {
+          // never clear audioStale unless the context is actually running
+          resumeCtx(ctx, true);
+          // still not running shortly after: retry resume on later gestures; if it stays stuck, mark stale
+          var c1 = ctx;
+          setTimeout(function () {
+            if (c1 !== ctx || muted || mode !== 'sim') return;
+            if (ctx.state === 'running') audioStale = false;
+            else { audioStale = true; resumeCtx(ctx, true); }
+          }, 350);
+        } else if (ctx && ctx.state === 'running') {
+          audioStale = false;
+          playSilentUnlock();
+        }
+      } catch (e) {}
+    }
+    var returnCycleAt = -1e9;
+    function onReturn() {
+      if (document.visibilityState !== 'visible') return;
+      if (muted || mode !== 'sim') return;
+      // Apple Keyboard dictation can kill the hardware route while state stays 'running' and currentTime
+      // keeps ticking, so every return marks audio stale; the next touchend / click does the atomic swap.
+      if (ctx) audioStale = true;
+      if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx(ctx, false);
+      // v7: pre-cycle the iOS audio route on return. visibilitychange + pageshow + focus can fire together,
+      // so cycle at most once per 200 ms.
+      if (ctx && performance.now() - returnCycleAt >= 200) {
+        returnCycleAt = performance.now();
+        cycleAudioSessionAsync();
+      }
+    }
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('pageshow', onReturn);
+    window.addEventListener('focus', onReturn);
+    // First tap ANYWHERE on the page after returning from another app revives the engine sound.
+    // touchend / click are reliable iOS activation events, so a context left 'suspended' by touchstart
+    // gets resumed / unlocked there (without being rebuilt again within 600 ms).
+    // NEVER pointerdown / touchstart: on iOS those are not trusted audio-unlock gestures, and a rebuild
+    // there would close a working context and create a suspended one that iOS refuses to start.
+    ['touchend', 'mouseup', 'click'].forEach(function (type) {
+      document.addEventListener(type, gestureRevive, true);
+    });
+    function target() { return muted || mode !== 'sim' ? 0 : 1; }
+    function rampMaster(v, tc) {
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(master.gain.value, now);
+      master.gain.linearRampToValueAtTime(v, now + Math.max(0.06, (tc || 0.04) * 3));
+    }
+    function update(rpm, thr, shifting, blip, burble, brk, igniting) {
+      lastAudioRpm = rpm;
+      if (igniting && rpm > peakIgniteRpm) peakIgniteRpm = rpm;
+      if (!ctx || !started) return;
+      var t = ctx.currentTime;
+      // 4-cyl 4-stroke firing freq = rpm / 30 (during crank-to-catch keep oscs above 200 RPM floor)
+      var effRpm = igniting ? Math.max(200, rpm) : rpm;
+      var f = effRpm / 30;
+      if (shifting) f *= 0.82;
+      if (blip) f *= 1.18;
+      oscs.forEach(function (x) { x.o.frequency.setTargetAtTime(f * x.mult, t, 0.025); });
+      var car = currentCar;
+      var rl = car && car.redline ? car.redline : 7400;
+      var rpmRatio = Math.max(0, Math.min(1.05, rpm / rl));
+      // resonant low-pass: ~260 Hz at idle -> ~2600 Hz at full-throttle redline
+      var open = Math.pow(thr, 1.15) * (0.35 + 0.65 * rpmRatio);
+      var cutoff = 260 + open * 2340 + (blip ? 500 : 0);
+      lp.frequency.setTargetAtTime(cutoff, t, 0.05);
+      // harmonic fullness: saws & upper harmonics swell with throttle, sub stays warm
+      oscs.forEach(function (x) {
+        var g;
+        if (x.type === 'sine') g = x.base * (0.85 + 0.3 * thr);
+        else if (x.mult < 1) g = x.base * (0.75 + 0.45 * thr);
+        else if (x.mult >= 2 || x.mult === 1.5) g = x.base * (0.3 + 1.3 * thr);
+        else g = x.base * (0.55 + 0.75 * thr);
+        x.g.gain.setTargetAtTime(g, t, 0.05);
+      });
+      var load = 0.05 + Math.pow(thr, 1.2) * 0.30 + rpmRatio * (0.02 + 0.06 * thr);
+      if (shifting) load *= 0.25;
+      if (blip) load = Math.max(load, 0.26);
+      if (burble) load = Math.max(load, 0.12 + 0.06 * Math.sin(t * 70));
+      master.gain.setTargetAtTime(load * target(), t, shifting ? 0.03 : 0.06);
+      // intake / exhaust rasp
+      if (intakeFilter) intakeFilter.frequency.setTargetAtTime(650 + thr * 1500 + rpmRatio * 450, t, 0.06);
+      noiseGain.gain.setTargetAtTime((burble ? 0.10 + 0.05 * thr : 0.006 + Math.pow(thr, 1.5) * 0.10) * target(), t, 0.05);
+      // turbo spool: boost ~ throttle * rpm ratio, whine 1800 -> 5200 Hz, tasteful level
+      var boost = Math.pow(thr, 1.3) * Math.max(0, Math.min(1, (rpmRatio - 0.18) / 0.82));
+      if (shifting) boost *= 0.35;
+      var tf = 1800 + boost * 3400;
+      turboOsc.frequency.setTargetAtTime(tf, t, 0.08);
+      turboBp.frequency.setTargetAtTime(tf, t, 0.08);
+      turboGain.gain.setTargetAtTime(0.05 * Math.pow(boost, 1.2), t, 0.09);
+    }
+    function fxOk() { return ctx && started && !muted && mode === 'sim'; }
+    // noise burst through a filter with an exponential decay envelope
+    function noiseBurst(at, dur, type, f0, f1, q, level, dest) {
+      var src = noise();
+      var flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.setValueAtTime(f0, at); flt.Q.value = q || 1;
+      if (f1) flt.frequency.exponentialRampToValueAtTime(f1, at + dur);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(level, at + Math.min(0.006, dur * 0.15));
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      src.connect(flt); flt.connect(g); g.connect(dest || fxBus);
+      src.start(at, Math.random() * 1.5); src.stop(at + dur + 0.01);
+    }
+    function toneHit(at, type, f0, f1, dur, level) {
+      var o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at);
+      if (f1) o.frequency.exponentialRampToValueAtTime(f1, at + dur);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(level, at + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(fxBus);
+      o.start(at); o.stop(at + dur + 0.01);
+    }
+    // crisp metallic band-passed click
+    function metalClick(at, freq, level) {
+      noiseBurst(at, 0.022, 'bandpass', freq, 0, 3.4, level);
+      toneHit(at, 'triangle', freq * 0.55, freq * 0.35, 0.02, level * 0.4);
+    }
+    // dog-box gear-mesh: low-mid thud ~180 Hz then sharp metallic click ~40 ms later
+    function gearMesh(at, level) {
+      toneHit(at, 'sine', 190, 120, 0.07, 0.9 * level);
+      noiseBurst(at, 0.035, 'lowpass', 420, 0, 1, 0.35 * level);
+      metalClick(at + 0.04, 2000, 0.55 * level);
+    }
+    // turbo blow-off valve: ~140 ms high-passed air whoosh with flutter
+    function blowOff(at) {
+      var src = noise();
+      var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.setValueAtTime(2600, at);
+      hp.frequency.exponentialRampToValueAtTime(5200, at + 0.14);
+      var bpw = ctx.createBiquadFilter(); bpw.type = 'bandpass'; bpw.frequency.setValueAtTime(3800, at);
+      bpw.frequency.exponentialRampToValueAtTime(6500, at + 0.14); bpw.Q.value = 0.9;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.32, at + 0.012);
+      // flutter
+      for (var k = 1; k <= 5; k++) g.gain.linearRampToValueAtTime(0.32 * (k % 2 ? 0.45 : 0.9) * (1 - k / 7), at + 0.012 + k * 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.145);
+      src.connect(hp); hp.connect(bpw); bpw.connect(g); g.connect(fxBus);
+      src.start(at, Math.random()); src.stop(at + 0.16);
+    }
+    // upshift: gear-mesh clunk + blow-off during the shift pause
+    function shiftDip() {
+      dipUntil = performance.now() + SHIFT_PAUSE_MS;
+      if (!fxOk()) return;
+      try { var t0 = ctx.currentTime + 0.005; gearMesh(t0, 1); blowOff(t0 + 0.03); } catch (e) {}
+    }
+    // downshift: crisp gear-mesh snick
+    function shiftClack() {
+      if (!fxOk()) return;
+      try { var t0 = ctx.currentTime + 0.005; metalClick(t0, 2600, 0.7); gearMesh(t0 + 0.04, 1.0); metalClick(t0 + 0.1, 1700, 0.35); } catch (e) {}
+    }
+    // downshift rev-match bark: short throaty exhaust bark
+    function blip() {
+      if (!fxOk()) return;
+      try {
+        var t0 = ctx.currentTime + 0.005;
+        noiseBurst(t0, 0.16, 'bandpass', 520, 260, 1.6, 0.5);
+        toneHit(t0, 'sawtooth', 120, 70, 0.15, 0.22);
+      } catch (e) {}
+    }
+    // lift-off exhaust crackle: a few short random pops
+    function burble() {
+      if (!fxOk()) return;
+      try {
+        var t0 = ctx.currentTime + 0.01, n = 3 + Math.floor(Math.random() * 4), at = t0;
+        for (var k = 0; k < n; k++) {
+          at += 0.035 + Math.random() * 0.07;
+          var lvl = 0.22 + Math.random() * 0.22;
+          noiseBurst(at, 0.018 + Math.random() * 0.014, 'bandpass', 900 + Math.random() * 1400, 0, 1.4, lvl);
+          toneHit(at, 'sine', 160 + Math.random() * 60, 80, 0.03, lvl * 0.5);
+        }
+      } catch (e) {}
+    }
+    // v12: starter crank-to-catch transient routed through the EXACT same lp -> bp -> shaper -> master engine chain
+    function triggerIgnitionSound() {
+      if (!fxOk()) return;
+      igniteSoundCount++;
+      try {
+        var t0 = ctx.currentTime + 0.004;
+        // Start combustion oscs low (cranking speed ~210 RPM) so they sweep smoothly up into the ~1600 RPM flare
+        var crankF = 210 / 30;
+        oscs.forEach(function (x) {
+          x.o.frequency.cancelScheduledValues(t0);
+          x.o.frequency.setValueAtTime(crankF * x.mult, t0);
+        });
+        // Warm master entry so starter chugs + catch bark flow seamlessly into update()
+        master.gain.cancelScheduledValues(t0);
+        master.gain.setValueAtTime(0.0001, t0);
+        master.gain.linearRampToValueAtTime(0.16, t0 + 0.025);
+        lp.frequency.cancelScheduledValues(t0);
+        lp.frequency.setValueAtTime(220, t0);
+        lp.frequency.linearRampToValueAtTime(680, t0 + 0.19);
+        // 3 quick low-frequency compression chugs (~58 ms apart) through the same lp -> bp -> shaper -> master chain
+        var chugs = [0.0, 0.058, 0.116];
+        for (var k = 0; k < chugs.length; k++) {
+          var at = t0 + chugs[k];
+          var o = ctx.createOscillator();
+          o.type = k === 2 ? 'sawtooth' : 'triangle';
+          o.frequency.setValueAtTime(34 + k * 6, at);
+          o.frequency.exponentialRampToValueAtTime(22 + k * 4, at + 0.048);
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(0.42 + k * 0.08, at + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 0.050);
+          o.connect(g); g.connect(lp);
+          o.start(at); o.stop(at + 0.056);
+          // Subtle compression intake puff into the same saturator
+          noiseBurst(at, 0.040, 'lowpass', 240 + k * 40, 140, 1.0, 0.16, shaper);
+        }
+        // Subtle mechanical starter-motor whirr (~165 ms, quiet & tasteful, never cartoonish)
+        var wh = ctx.createOscillator();
+        wh.type = 'triangle';
+        wh.frequency.setValueAtTime(410, t0);
+        wh.frequency.exponentialRampToValueAtTime(560, t0 + 0.16);
+        var wf = ctx.createBiquadFilter();
+        wf.type = 'bandpass'; wf.frequency.setValueAtTime(480, t0); wf.Q.value = 3.8;
+        var wg = ctx.createGain();
+        wg.gain.setValueAtTime(0.0001, t0);
+        wg.gain.exponentialRampToValueAtTime(0.045, t0 + 0.018);
+        wg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.165);
+        wh.connect(wf); wf.connect(wg); wg.connect(fxBus);
+        wh.start(t0); wh.stop(t0 + 0.175);
+        // Catch puff at ~120 ms as the engine fires into the 1600 RPM flare
+        noiseBurst(t0 + 0.118, 0.145, 'bandpass', 520, 260, 1.4, 0.28, shaper);
+      } catch (e) {}
+    }
+    function igniteSound() {
+      if (muted || mode !== 'sim') return;
+      peakIgniteRpm = 0;
+      if (ctx && started && ctx.state === 'running') {
+        pendingIgnitionAt = 0;
+        triggerIgnitionSound();
+      } else {
+        pendingIgnitionAt = performance.now();
+      }
+    }
+    function silence() { rampMaster(0, 0.05); }
+    function setMuted(m, skipRamp) {
+      muted = m;
+      try { localStorage.setItem(LS_MUTE, m ? '1' : '0'); } catch (e) {}
+      muteBtn.classList.toggle('muted', m);
+      if (ctx && !skipRamp) {
+        var now = ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(master.gain.value, now);
+        master.gain.linearRampToValueAtTime(m ? 0 : 0.08, now + 0.12);
+      }
+    }
+    function playSilentUnlock() {
+      try {
+        var b = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+        var src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0);
+      } catch (e) {}
+    }
+    muteBtn.classList.toggle('muted', muted);
+    muteBtn.setAttribute('aria-pressed', 'false');
+    muteBtn.addEventListener('pointerdown', function () {
+      if (mode !== 'sim') return;
+      if (!muted) resumeOnly();   // sound already on; pointerdown never rebuilds (the click below can): revive a stale/interrupted context on this gesture
+    });
+    muteBtn.addEventListener('click', function () {
+      if (mode !== 'sim') return;
+      if (muted) {
+        var wasStandby = !ignitionStarted;
+        // explicit user gesture: reclaim iOS route + atomically build/swap in a single fresh engine
+        setMuted(false, wasStandby);
+        if (wasStandby) {
+          pendingIgnitionAt = performance.now();
+          peakIgniteRpm = 0;
+        }
+        rebuildAudioSafely(true);
+        if (wasStandby) {
+          ignitionGestureSeen = true;
+          ignite();
+          if (pendingIgnitionAt && ctx && started && ctx.state === 'running') {
+            pendingIgnitionAt = 0;
+            triggerIgnitionSound();
+          }
+        }
+      } else {
+        setMuted(true);
+      }
+      muteBtn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (!ctx) return;
+      if (document.visibilityState === 'hidden') rampMaster(0, 0.05);
+    });
+    return { unlock: unlock, ensureRunning: ensureRunning, resumeOnly: resumeOnly, update: update, shiftDip: shiftDip, shiftClack: shiftClack, blip: blip, burble: burble, ignite: igniteSound, silence: silence, isMuted: function () { return muted; }, ctxState: function () { return ctx ? ctx.state : null; }, igniteSoundCount: function () { return igniteSoundCount; }, lastAudioRpm: function () { return lastAudioRpm; }, peakIgniteRpm: function () { return peakIgniteRpm; } };
+  })();
+
+  // === SETUP / DRIVETRAIN MODAL ===
+  var modalBackdrop = document.getElementById('modalBackdrop');
+  function openModal() {
+    resetPedals();
+    fillForm(currentCar);
+    setupErr.textContent = '';
+    modalBackdrop.classList.add('open');
+  }
+  function closeModal() {
+    modalBackdrop.classList.remove('open');
+  }
+  document.getElementById('openPickerBtn').addEventListener('click', openModal);
+  document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+  modalBackdrop.addEventListener('click', function (e) { if (e.target === modalBackdrop) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modalBackdrop.classList.contains('open')) closeModal(); });
+
+  // === CUSTOM FORM ===
+  // === NUMERIC INPUT GUARDS (block letters / symbols / minus; clamp ranges) ===
+  function cleanDecimal(str) {
+    var out = '', dot = false;
+    str = String(str || '');
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (ch >= '0' && ch <= '9') out += ch;
+      else if (ch === '.' && !dot) { out += '.'; dot = true; }
+    }
+    return out;
+  }
+  function cleanInteger(str) {
+    return String(str || '').replace(/[^0-9]/g, '');
+  }
+  function clampField(el, min, max, decimals, kind) {
+    el.value = kind === 'int' ? cleanInteger(el.value) : cleanDecimal(el.value);
+    var raw = el.value;
+    if (raw === '' || raw === '.') { el.value = ''; return NaN; }
+    var v = Number(raw);
+    if (!isFinite(v)) { el.value = ''; return NaN; }
+    if (v < min) v = min;
+    if (v > max) v = max;
+    if (decimals) {
+      // keep up to 3 decimals, but never fewer than 2 (e.g. 8.00, 0.30, 3.626)
+      var t = v.toFixed(decimals);
+      while (t.length - t.indexOf('.') - 1 > 2 && t.charAt(t.length - 1) === '0') t = t.slice(0, -1);
+      el.value = t;
+    } else {
+      el.value = String(Math.round(v));
+    }
+    return v;
+  }
+  var NUM_RULES = {
+    gear: { kind: 'dec', min: 0.30, max: 8.00, dec: 3 },
+    fd:   { kind: 'dec', min: 1.50, max: 7.00, dec: 3 },
+    rl:   { kind: 'int', min: 3000, max: 19500, dec: 0 },
+    mx:   { kind: 'int', min: 4000, max: 20000, dec: 0 },
+    yl:   { kind: 'int', min: 2000, max: 19000, dec: 0 },
+    idle: { kind: 'int', min: 400,  max: 2500,  dec: 0 },
+    tw:   { kind: 'int', min: 125,  max: 405,   dec: 0 },
+    ta:   { kind: 'int', min: 20,   max: 95,    dec: 0 },
+    tr:   { kind: 'int', min: 10,   max: 26,    dec: 0 }
+  };
+  function ruleFor(el) {
+    if (!el || el.tagName !== 'INPUT') return null;
+    if (/^cg_\d+$/.test(el.id)) return NUM_RULES.gear;
+    if (el.id === 'cFinalDrive') return NUM_RULES.fd;
+    if (el.id === 'cRedline') return NUM_RULES.rl;
+    if (el.id === 'cMaxRpm') return NUM_RULES.mx;
+    if (el.id === 'cYellow') return NUM_RULES.yl;
+    if (el.id === 'cIdle') return NUM_RULES.idle;
+    if (el.id === 'cTireW') return NUM_RULES.tw;
+    if (el.id === 'cTireA') return NUM_RULES.ta;
+    if (el.id === 'cTireR') return NUM_RULES.tr;
+    return null;
+  }
+  var setupFormEl = document.getElementById('setupForm');
+  document.addEventListener('beforeinput', function (e) {
+    var rule = ruleFor(e.target);
+    if (!rule || !e.data) return;
+    var ok = rule.kind === 'dec' ? /^[0-9.]+$/.test(e.data) : /^[0-9]+$/.test(e.data);
+    if (!ok) e.preventDefault();
+  });
+  document.addEventListener('keydown', function (e) {
+    var rule = ruleFor(e.target);
+    if (!rule || e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+    var ok = rule.kind === 'dec' ? /^[0-9.]$/.test(e.key) : /^[0-9]$/.test(e.key);
+    if (!ok) e.preventDefault();
+  });
+  document.addEventListener('input', function (e) {
+    var el = e.target, rule = ruleFor(el);
+    if (!rule) return;
+    var cleaned = rule.kind === 'dec' ? cleanDecimal(el.value) : cleanInteger(el.value);
+    if (cleaned !== el.value) el.value = cleaned;
+    if (el.id === 'cTireW' || el.id === 'cTireA' || el.id === 'cTireR') updateTirePreview();
+  });
+  document.addEventListener('paste', function (e) {
+    var el = e.target, rule = ruleFor(el);
+    if (!rule) return;
+    e.preventDefault();
+    var txt = (e.clipboardData || window.clipboardData).getData('text') || '';
+    txt = rule.kind === 'dec' ? cleanDecimal(txt) : cleanInteger(txt);
+    var start = el.selectionStart != null ? el.selectionStart : el.value.length;
+    var end = el.selectionEnd != null ? el.selectionEnd : el.value.length;
+    var merged = el.value.slice(0, start) + txt + el.value.slice(end);
+    el.value = rule.kind === 'dec' ? cleanDecimal(merged) : cleanInteger(merged);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  function clampOnLeave(e) {
+    var el = e.target, rule = ruleFor(el);
+    if (!rule) return;
+    if (el.value !== '') clampField(el, rule.min, rule.max, rule.dec, rule.kind);
+    if (el.id === 'cTireW' || el.id === 'cTireA' || el.id === 'cTireR') updateTirePreview();
+  }
+  document.addEventListener('focusout', clampOnLeave);
+  document.addEventListener('change', clampOnLeave);
+
+  function clampAllCustomFields() {
+    var fields = setupFormEl.querySelectorAll('input');
+    for (var i = 0; i < fields.length; i++) {
+      var rule = ruleFor(fields[i]);
+      if (rule && fields[i].value !== '') clampField(fields[i], rule.min, rule.max, rule.dec, rule.kind);
+    }
+    updateTirePreview();
+  }
+
+  var gearCountSel = document.getElementById('gearCountSel');
+  var setupGearInputs = document.getElementById('setupGearInputs');
+  var cTireW = document.getElementById('cTireW');
+  var cTireA = document.getElementById('cTireA');
+  var cTireR = document.getElementById('cTireR');
+  var tirePreview = document.getElementById('tirePreview');
+  var setupErr = document.getElementById('setupErr');
+  var gearCount = 6;
+
+  function setGearCount(n, values) {
+    var prev = [];
+    setupGearInputs.querySelectorAll('input').forEach(function (el) { prev.push(el.value); });
+    gearCount = n;
+    gearCountSel.querySelectorAll('.gc-btn').forEach(function (b) { b.classList.toggle('active', Number(b.dataset.n) === n); });
+    var out = '';
+    for (var i = 0; i < n; i++) {
+      var val = values ? values[i] : (prev[i] !== undefined && prev[i] !== '' ? prev[i] : EXTRA_RATIOS[i]);
+      out += '<div class="form-field"><label for="cg_' + i + '">' + ORDINALS[i] + '</label><input id="cg_' + i + '" type="text" inputmode="decimal" value="' + val + '"></div>';
+    }
+    setupGearInputs.innerHTML = out;
+  }
+  gearCountSel.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.gc-btn') : null;
+    if (b) setGearCount(Number(b.dataset.n));
+  });
+
+  function fmtRatio(v) {
+    var t = Number(v).toFixed(3);
+    while (t.length - t.indexOf('.') - 1 > 2 && t.charAt(t.length - 1) === '0') t = t.slice(0, -1);
+    return t;
+  }
+  function fillForm(c) {
+    document.getElementById('cName').value = c.label || '';
+    setGearCount(c.gears.length, c.gears.map(fmtRatio));
+    document.getElementById('cFinalDrive').value = fmtRatio(c.finalDrive);
+    document.getElementById('cRedline').value = String(c.redline);
+    document.getElementById('cMaxRpm').value = String(c.maxRpm);
+    document.getElementById('cYellow').value = String(c.yellowRpm);
+    document.getElementById('cIdle').value = String(idleOf(c));
+    var t = parseTire(c.tire);
+    cTireW.value = String(t.w); cTireA.value = String(t.a); cTireR.value = String(t.r);
+    updateTirePreview();
+  }
+
+  function updateTirePreview() {
+    var w = Number(cTireW.value), a = Number(cTireA.value), r = Number(cTireR.value);
+    if (!w || !a || !r) { tirePreview.textContent = 'Enter valid tire size'; return; }
+    var diamMm = r * 25.4 + 2 * w * (a / 100);
+    var circM = Math.PI * diamMm / 1000;
+    tirePreview.textContent = w + '/' + a + 'R' + r + ' · Ø ' + (diamMm / 25.4).toFixed(2) + '" (' + Math.round(diamMm) + ' mm) · Circ ' + circM.toFixed(3) + ' m';
+  }
+  [cTireW, cTireA, cTireR].forEach(function (el) { el.addEventListener('input', updateTirePreview); });
+
+  document.getElementById('resetDefaultBtn').addEventListener('click', function () {
+    fillForm(makeCar(DEFAULT_SETUP));
+    setupErr.textContent = '';
+  });
+
+  setupFormEl.addEventListener('submit', function (e) {
+    e.preventDefault();
+    setupErr.textContent = '';
+    clampAllCustomFields();
+    var gears = [];
+    for (var i = 0; i < gearCount; i++) {
+      var g = Number(document.getElementById('cg_' + i).value);
+      if (!g) { setupErr.textContent = 'Enter a ratio for ' + ORDINALS[i] + ' gear.'; return; }
+      gears.push(g);
+    }
+    for (var j = 1; j < gears.length; j++) {
+      if (gears[j] >= gears[j - 1]) { setupErr.textContent = ORDINALS[j] + ' ratio must be lower than ' + ORDINALS[j - 1] + '.'; return; }
+    }
+    var fd = Number(document.getElementById('cFinalDrive').value);
+    var rl = Number(document.getElementById('cRedline').value);
+    var mx = Number(document.getElementById('cMaxRpm').value);
+    var yl = Number(document.getElementById('cYellow').value);
+    var idleIn = document.getElementById('cIdle').value;
+    var idle = idleIn === '' ? DEFAULT_IDLE_RPM : Number(idleIn);
+    var w = Number(cTireW.value), a = Number(cTireA.value), r = Number(cTireR.value);
+    if (!fd || !rl || !mx || !yl || !w || !a || !r) { setupErr.textContent = 'Please complete all fields.'; return; }
+    if (!(yl < rl && rl <= mx)) { setupErr.textContent = 'Yellow zone must be below Redline, and Redline must not exceed Max RPM'; return; }
+    if (!(idle >= 400 && idle <= 2500)) { setupErr.textContent = 'Idle RPM must be between 400 and 2500'; return; }
+    if (!(idle < yl)) { setupErr.textContent = 'Idle RPM must be below Yellow zone'; return; }
+    var car = makeCar({ label: document.getElementById('cName').value, gears: gears, finalDrive: fd, redline: rl, yellowRpm: yl, maxRpm: mx, idleRpm: idle, tire: w + '/' + a + 'R' + r });
+    if (!validSetup(car)) { setupErr.textContent = 'Please check the setup values.'; return; }
+    saveSetup(car);
+    selectCar(car);
+    closeModal();
+  });
+
+  window.addEventListener('resize', renderHUD);
+
+  // v9: iOS Safari / Home-Screen PWA can report stale viewport dimensions on first paint, on resume,
+  // and during the rotation animation, leaving the cluster in the wrong layout until the next touch.
+  // Re-run the layout (which re-evaluates portrait-triangle vs landscape and clears stale inline
+  // transforms via triApply / triClear) immediately and again as the viewport settles.
+  var layoutSettleTimers = [];
+  var lastLayoutSig = '';
+  function layoutSignature() {
+    var r = viewportEl.getBoundingClientRect();
+    return Math.round(r.width) + 'x' + Math.round(r.height) + '|' + (isPhonePortrait() ? 'tri' : 'flat') + '|' + innerWidth + 'x' + innerHeight;
+  }
+  function relayoutNow() {
+    if (!currentCar) return;
+    triGeom = null;
+    renderHUD();
+    lastLayoutSig = layoutSignature();
+  }
+  function scheduleLayoutSettle() {
+    layoutSettleTimers.forEach(function (id) { clearTimeout(id); });
+    layoutSettleTimers = [];
+    relayoutNow();
+    requestAnimationFrame(function () {
+      relayoutNow();
+      requestAnimationFrame(relayoutNow);
+    });
+    [60, 120, 300, 600, 1000].forEach(function (ms) {
+      layoutSettleTimers.push(setTimeout(relayoutNow, ms));
+    });
+  }
+  window.addEventListener('resize', scheduleLayoutSettle);
+  window.addEventListener('orientationchange', scheduleLayoutSettle);
+  window.addEventListener('pageshow', scheduleLayoutSettle);
+  window.addEventListener('load', scheduleLayoutSettle);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') scheduleLayoutSettle();
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', scheduleLayoutSettle);
+  }
+  if (window.ResizeObserver) {
+    try {
+      var stageRO = new ResizeObserver(function () {
+        if (layoutSignature() !== lastLayoutSig) scheduleLayoutSettle();
+      });
+      stageRO.observe(viewportEl);
+    } catch (e) {}
+  }
+  if (triMQ.addEventListener) triMQ.addEventListener('change', scheduleLayoutSettle);
+  else if (triMQ.addListener) triMQ.addListener(scheduleLayoutSettle);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleLayoutSettle).catch(function () {});
+  scheduleLayoutSettle();
+
+  // v9 debug / verification counters
+  window.__revmatchPerf = {
+    get renderedIndices() { return perfRendered.slice(); },
+    get dialUpdatesTotal() { return perfDialUpdates; },
+    get dialSkipsTotal() { return perfSkipped; },
+    get warmAll() { return !!perfWarmAll; },
+    get gpsLoopActive() { return gpsRaf !== null; },
+    get gpsFpsTarget() { return gpsRaf !== null ? perfGpsFps : 0; },
+    get wakeLockActive() { return !!wakeLock; },
+    get videoFallbackPlaying() { return !!(awakeVideo && !awakeVideo.paused); },
+    get mode() { return mode; },
+    get windowStart() { return autoStart; },
+    get displayedStart() { return displayedStart(); },
+    get speedMps() { return speedMps; },
+    get gpsTargetMps() { return gpsTargetMps; },
+    dialRpms: function () { return dialRpmCache.slice(); },
+    slotVisibility: function () { return slotEls.map(function (sl) { return getComputedStyle(sl).visibility; }); },
+    dialTexts: function () { return slotEls.map(function (sl) { var r = sl.querySelector('.rpm-read'); return r ? r.textContent : null; }); },
+    get audioCtxState() { return engineAudio.ctxState(); },
+    get audioMuted() { return engineAudio.isMuted(); },
+    get audioIgniteCount() { return engineAudio.igniteSoundCount(); },
+    get audioLastRpm() { return engineAudio.lastAudioRpm(); },
+    get audioPeakIgniteRpm() { return engineAudio.peakIgniteRpm(); }
+  };
+
+  // === v10 COLD-OPEN IGNITION STANDBY: dials rest at 0 until the first tap anywhere, then crank -> flare -> settle ===
+  var ignitionStarted = false;
+  var ignitionAnimStart = 0;
+  var ignitionAnimNow = 0;
+  var ignitionRaf = null;
+  var ignitionConsumedTap = false;
+  var ignitionGestureSeen = false;
+  var IGN_RISE_MS = 200;
+  var IGN_HOLD_MS = 40;
+  var IGN_SETTLE_MS = 500;
+  var IGN_MOVE_MS = 520;
+  var ignitionMoving = false;
+  function ignitionMoveProgress(now) {
+    var p = Math.max(0, Math.min(1, (now - ignitionAnimStart) / IGN_MOVE_MS));
+    return p * p * (3 - 2 * p);
+  }
+  function flareRpmOf(car) {
+    var idle = idleOf(car);
+    return Math.max(idle, Math.min(yellowOf(car) - 400, Math.max(idle * 2.0, idle + 750)));
+  }
+  function ignitionDisplayRpm(target, now) {
+    var e = now - ignitionAnimStart;
+    // already moving at ignition: ramp 0 -> live RPM directly (never dips to idle)
+    if (ignitionMoving) return target * ignitionMoveProgress(now);
+    var flare = flareRpmOf(currentCar);
+    if (e < IGN_RISE_MS) {
+      var p = Math.max(0, e) / IGN_RISE_MS;
+      return flare * (1 - Math.pow(1 - p, 3));
+    }
+    if (e < IGN_RISE_MS + IGN_HOLD_MS) return flare;
+    var q = Math.min(1, (e - IGN_RISE_MS - IGN_HOLD_MS) / IGN_SETTLE_MS);
+    var k = 1 - Math.exp(-4.5 * q);
+    k = k / (1 - Math.exp(-4.5));
+    return flare + (target - flare) * k;
+  }
+  function ignitionFrame(t) {
+    ignitionRaf = null;
+    if (!ignitionAnimStart) return;
+    ignitionAnimNow = t;
+    var ignDur = ignitionMoving ? IGN_MOVE_MS : (IGN_RISE_MS + IGN_HOLD_MS + IGN_SETTLE_MS);
+    if (t - ignitionAnimStart >= ignDur) {
+      ignitionAnimStart = 0;
+      if (ignitionMoving && mode === 'gps') speedMps = gpsTargetMps;
+      ignitionMoving = false;
+      renderHUD();
+      if (mode === 'gps') startGpsLoop();
+      return;
+    }
+    renderHUD();
+    ignitionRaf = requestAnimationFrame(ignitionFrame);
+  }
+  function ignite() {
+    if (ignitionStarted) return;
+    ignitionStarted = true;
+    ignitionMoving = mode === 'gps' && gpsTargetMps > IDLE_DEADBAND_MPS;
+    if (ignitionMoving) speedMps = gpsTargetMps;   // live target; display ramps via ignitionMoveProgress
+    ignitionAnimStart = performance.now();
+    ignitionAnimNow = ignitionAnimStart;
+    renderHUD();
+    if (ignitionRaf === null) ignitionRaf = requestAnimationFrame(ignitionFrame);
+  }
+  function isSimStandbyMuteTap(e) {
+    return mode === 'sim' && engineAudio.isMuted() && e && e.target && e.target.closest && !!e.target.closest('#muteBtn');
+  }
+  function onIgnitionGesture(e) {
+    ignitionGestureSeen = true;
+    if (ignitionStarted) return;
+    if (e.type === 'pointerdown' && e.pointerType === 'mouse' && e.button !== 0) return;
+    // v12: let #muteBtn's own click handler unmute + unlock Web Audio + ignite + play ignition sound in one trusted gesture
+    if (isSimStandbyMuteTap(e)) return;
+    ignitionConsumedTap = true;
+    ignite();
+    // keep-awake must be claimed inside this very first gesture
+    if (mode === 'gps' && !document.hidden) {
+      if (!wakeLock) requestWakeLock();
+      playAwakeVideo(true);
+    }
+  }
+  ['pointerdown', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, onIgnitionGesture, { passive: true, capture: true });
+  });
+  document.addEventListener('click', function (e) {
+    // keyboard / assistive activation without pointerdown
+    if (isSimStandbyMuteTap(e)) return;
+    if (!ignitionStarted) { ignitionGestureSeen = true; ignite(); if (mode === 'gps') { requestWakeLock(); playAwakeVideo(true); } }
+  }, { passive: true, capture: true });
+  setTimeout(function () { ignitionConsumedTap = false; }, 0);
+  document.addEventListener('pointerup', function () { setTimeout(function () { ignitionConsumedTap = false; }, 0); }, { passive: true, capture: true });
+
+  // === INIT ===
+  try { ['revmatch_car_id', 'revmatch_custom_cars', 'revmatch_tire_overrides'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+  applyStyle(style);
+  initDriveMode();
+  selectCar(loadSetup());
+})();
+</script>
+<script>
+// Standalone offline support (service worker scope = the directory it is served from).
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
