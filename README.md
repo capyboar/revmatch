@@ -8,6 +8,8 @@ It is a static site: plain HTML, CSS and JavaScript with no build step, no backe
 and no network calls other than loading its own files. Setup data stays in your
 browser's local storage.
 
+**Live site:** https://www.capybaralover.com/revmatch/
+
 ## Features
 
 - **ANALOG** and **DIGITAL** gauge styles for the target-gear tachometers
