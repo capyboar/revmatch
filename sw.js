@@ -2,7 +2,7 @@
    Scope = the directory this file is served from (site root or any subfolder), so the
    same files work whether the app is hosted at the site root or under a subpath. */
 'use strict';
-var CACHE = 'revmatch-v16';
+var CACHE = 'revmatch-v17';
 var SCOPE = new URL('./', self.location.href).pathname;
 function at(name) { return SCOPE + name; }
 var PRECACHE = [

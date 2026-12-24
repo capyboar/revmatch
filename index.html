@@ -657,6 +657,9 @@ body.is-sim .binnacle { padding-bottom: 18px; }
               0 0 calc(4px + 20px * var(--brk, 0)) rgba(255, 0, 60, calc(0.3 + 0.6 * var(--brk, 0)));
 }
 .pedal-brake.active .pedal-lbl { color: #fff; text-shadow: 0 0 calc(4px + 8px * var(--brk, 0)) rgba(255, 40, 80, 0.95); }
+/* v17: BRK / THR / arrow labels drawn by CSS (no DOM text inside the pedals, so iOS double-tap-and-hold has nothing to select) */
+#brakePedal .pedal-lbl::after, #throttlePedal .pedal-lbl::after, #throttlePedal .pedal-arrow::after { content: attr(data-lbl); }
+#brakePedal, #throttlePedal, #brakePedal *, #throttlePedal * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* === PHONE PORTRAIT ONLY: triangular 3-dial cluster (top = current, bottom-left = lower, bottom-right = higher) === */
 @media (orientation: portrait) and (max-width: 600px) {
@@ -726,14 +729,14 @@ body.is-sim .binnacle { padding-bottom: 18px; }
   <!-- SIMULATION PEDALS (only in simulation mode): BRK bottom-left, THR bottom-right -->
   <div class="pedal pedal-brake" id="brakePedal" role="slider" aria-label="Brake pedal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <div class="pedal-fill" id="brakeFill"></div>
-    <span class="pedal-lbl">BRK</span>
+    <span class="pedal-lbl" data-lbl="BRK" aria-hidden="true"></span>
   </div>
   <div class="pedal-cluster" id="pedalCluster" aria-label="Simulation pedals">
     <span class="sim-gear-tag" id="simGearTag">1ST</span>
     <div class="pedal pedal-throttle" id="throttlePedal" role="slider" aria-label="Throttle pedal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="pedal-fill" id="throttleFill"></div>
-      <span class="pedal-arrow">▲</span>
-      <span class="pedal-lbl">THR</span>
+      <span class="pedal-arrow" data-lbl="▲" aria-hidden="true"></span>
+      <span class="pedal-lbl" data-lbl="THR" aria-hidden="true"></span>
     </div>
   </div>
 </div>
@@ -3732,6 +3735,40 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(function () {});
   });
 }
+</script>
+<script>
+/* v17: iOS "tap-and-a-half" (tap, then tap again and hold) loupe on the SIM brake/throttle pedals only.
+   Same approach as the /piano/ keys: touches that BEGAN on #brakePedal or #throttlePedal get touchstart/touchmove and
+   touchend/touchcancel cancelled at document capture level, plus selectstart/contextmenu on the pedals. Pedals are driven
+   by pointer events, which still fire when touch events are cancelled. Every other touch on the page is untouched.
+   touchend still reaches the document-level audio revive (gestureRevive) and the touch-count safety reset. */
+(function () {
+  if (window.__revmatchPedalLoupe) return; window.__revmatchPedalLoupe = true;
+  var SEL = '#brakePedal, #throttlePedal';
+  var ids = {};
+  function el(t) { if (t && t.nodeType !== 1) t = t.parentNode; return t && t.nodeType === 1 ? t : null; }
+  function inPedal(t) { t = el(t); return !!(t && t.closest && t.closest(SEL)); }
+  function clearSel() { try { var s = window.getSelection && window.getSelection(); if (s && s.rangeCount && !s.isCollapsed) s.removeAllRanges(); } catch (x) {} }
+  function any() { for (var k in ids) return true; return false; }
+  function each(e, fn) { var l = e.changedTouches || []; for (var i = 0; i < l.length; i++) fn(l[i].identifier); }
+  document.addEventListener('touchstart', function (e) {
+    var live = {}; var tl = e.touches || []; for (var i = 0; i < tl.length; i++) live[tl[i].identifier] = 1;
+    for (var k in ids) if (!live[k]) delete ids[k];
+    var hit = false; each(e, function (id) { if (inPedal(e.target)) { ids[id] = 1; hit = true; } });
+    if (hit) { if (e.cancelable) e.preventDefault(); clearSel(); }
+  }, { capture: true, passive: false });
+  ['touchmove', 'touchend', 'touchcancel'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (!any()) return;
+      var hit = false; each(e, function (id) { if (ids[id]) hit = true; });
+      if (hit) { if (e.cancelable) e.preventDefault(); clearSel(); }
+      if (type !== 'touchmove') each(e, function (id) { delete ids[id]; });
+    }, { capture: true, passive: false });
+  });
+  ['selectstart', 'contextmenu'].forEach(function (type) {
+    document.addEventListener(type, function (e) { if (inPedal(e.target) && e.cancelable) e.preventDefault(); }, true);
+  });
+})();
 </script>
 </body>
 </html>
