@@ -19,3 +19,8 @@ Desktop.ini
 
 # Dependencies / tooling output (not used by this static site)
 node_modules/
+
+# Emscripten build intermediates
+src/all.c
+src/revmatch.js
+src/revmatch.wasm

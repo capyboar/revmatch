@@ -4,9 +4,10 @@ RevMatch is a standalone, offline-capable **GPS rev-match / downshift tachometer
 web app for manual-transmission drivers. It shows the engine RPM each lower gear
 would need at your current road speed, so you can match revs before a downshift.
 
-It is a static site: plain HTML, CSS and JavaScript with no build step, no backend,
-and no network calls other than loading its own files. Setup data stays in your
-browser's local storage.
+It is a static site. The HUD logic, physics, sound scheduling and dial SVG are written
+in C and compiled to WebAssembly; a small JavaScript glue layer connects that core to
+browser APIs. There is no backend, and no network calls other than loading its own
+files. Setup data stays in your browser's local storage.
 
 **Live site:** https://www.capybaralover.com/revmatch/
 
@@ -32,9 +33,30 @@ python3 -m http.server 8000
 
 Any static file server works.
 
+
+## Build from C
+
+The sources are in `src/`:
+
+- `revmatch.c` and `part2.inc` … `part11.inc`: application logic
+- `dials.inc`: analog and digital dial SVG
+- `glue.js`: Emscripten JavaScript library for DOM, storage, geolocation, audio and wake lock
+- `media_strings.inc`: embedded silent-audio and wake-lock video data URLs
+- `build.sh`: concatenates the C parts and compiles them with Emscripten
+
+Install [Emscripten](https://emscripten.org/docs/getting_started/downloads.html), then:
+
+```sh
+src/build.sh
+```
+
+This writes `revmatch.js` and `revmatch.wasm` into the repository root, next to `index.html`.
+`index.html` loads `revmatch.js`, which loads `revmatch.wasm`.
+
 ## Deploy
 
-Upload the repository contents as-is (there is nothing to build).
+The committed `revmatch.js` and `revmatch.wasm` are the built output, so you can upload
+the repository contents as-is. Rebuild them from `src/` only if you change the C code.
 
 **Cloudflare Pages**
 
