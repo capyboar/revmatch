@@ -2,14 +2,15 @@
    Scope = the directory this file is served from (site root or any subfolder), so the
    same files work whether the app is hosted at the site root or under a subpath. */
 'use strict';
-var CACHE = 'revmatch-v17';
+var CACHE = 'revmatch-v19';
 var SCOPE = new URL('./', self.location.href).pathname;
 function at(name) { return SCOPE + name; }
 var PRECACHE = [
   SCOPE, at('index.html'), at('manifest.webmanifest'),
   at('icon.svg'), at('icon-512.png'), at('apple-touch-icon.png'),
   at('fonts/d-din-bold.woff2'),
-  at('orbitron.woff'), at('rajdhani-b.woff'), at('rajdhani-sb.woff')
+  at('orbitron.woff'), at('rajdhani-b.woff'), at('rajdhani-sb.woff'),
+  at('revmatch.js'), at('revmatch.wasm')
 ];
 
 // Fetch one asset and store it under `key`. `<scope>index.html` may be served by the host as a
